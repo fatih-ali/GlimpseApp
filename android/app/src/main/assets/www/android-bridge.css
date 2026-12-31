@@ -2774,11 +2774,12 @@ body[data-style-mode="tint"] {
   margin: 0 auto;
 }
 
+/* Touch hint shown ONLY on coarse/no-hover devices; desktop uses .jar-hover-hint instead */
 .touch-jar-tip {
+  display: none;
   position: relative;
   top: clamp(30px, 5.2dvh, 48px);
   z-index: 4;
-  display: inline-flex;
   align-items: center;
   gap: 5px;
   margin: 0 auto -10px;
@@ -2790,6 +2791,36 @@ body[data-style-mode="tint"] {
   color: rgba(34, 37, 39, 0.56);
   opacity: 0.92;
   letter-spacing: 0.015em;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .touch-jar-tip {
+    display: inline-flex;
+  }
+
+  .jar-hover-hint {
+    display: none !important;
+  }
+}
+
+/* Match desktop hover hint pill to the serene frosted style (never overlaps .touch-jar-tip) */
+@media (hover: hover) and (pointer: fine) {
+  .touch-jar-tip {
+    display: none !important;
+  }
+
+  .jar-hover-hint {
+    top: 4%;
+    font-size: 12px;
+    color: rgba(34, 37, 39, 0.78);
+    background: rgba(255, 255, 255, 0.78);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(34, 37, 39, 0.12);
+    box-shadow: 0 6px 16px -8px rgba(20, 26, 28, 0.24), 0 1px 3px rgba(20, 26, 28, 0.06);
+    padding: 5px 14px;
+    z-index: 5;
+  }
 }
 
 /* Sleek refined primary Add note pill */
