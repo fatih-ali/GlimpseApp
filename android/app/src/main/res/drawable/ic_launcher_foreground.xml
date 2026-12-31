@@ -1,0 +1,221 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hand-crafted cel-shaded glass apothecary jar with pastel notes, porcelain lid & cream 2027 tag -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Soft grounded contact shadow -->
+    <path
+        android:fillColor="#263034"
+        android:fillAlpha="0.16"
+        android:pathData="M34,80.8 A20,4.2 0 1,0 74,80.8 A20,4.2 0 1,0 34,80.8 Z" />
+
+    <!-- Subtle circular coaster rim -->
+    <path
+        android:fillColor="#EEE9E0"
+        android:strokeColor="#26282A"
+        android:strokeWidth="1.4"
+        android:pathData="M32,79.2 A22,5 0 1,0 76,79.2 A22,5 0 1,0 32,79.2 Z" />
+
+    <!-- Glass jar back fill -->
+    <path
+        android:fillColor="#DCECE9"
+        android:fillAlpha="0.62"
+        android:pathData="M43,40 L65,40 L65,44 C65,48.5 72.5,50 72.5,56.5 L72.5,73.5 C72.5,78 69.2,80 64.5,80 L43.5,80 C38.8,80 35.5,78 35.5,73.5 L35.5,56.5 C35.5,50 43,48.5 43,44 Z" />
+
+    <!-- Folded pastel memory notes piled neatly inside the jar -->
+    <!-- Sky note (back left) -->
+    <group android:rotation="-11" android:pivotX="46" android:pivotY="66">
+        <path
+            android:fillColor="#D3E4F4"
+            android:strokeColor="#26282A"
+            android:strokeWidth="1.15"
+            android:strokeLineJoin="round"
+            android:pathData="M39,62 L52,62 L52,69 L39,69 Z" />
+    </group>
+
+    <!-- Lavender note (back right) -->
+    <group android:rotation="9" android:pivotX="61" android:pivotY="64">
+        <path
+            android:fillColor="#E3D9F2"
+            android:strokeColor="#26282A"
+            android:strokeWidth="1.15"
+            android:strokeLineJoin="round"
+            android:pathData="M54,60 L67,60 L67,67 L54,67 Z" />
+    </group>
+
+    <!-- Blush note (bottom left) -->
+    <group android:rotation="6" android:pivotX="47" android:pivotY="73.5">
+        <path
+            android:fillColor="#F6D7D7"
+            android:strokeColor="#26282A"
+            android:strokeWidth="1.2"
+            android:strokeLineJoin="round"
+            android:pathData="M38.5,70 L53,70 L53,77 L38.5,77 Z" />
+    </group>
+
+    <!-- Butter note (bottom right) -->
+    <group android:rotation="-6" android:pivotX="61" android:pivotY="73">
+        <path
+            android:fillColor="#F9EDC3"
+            android:strokeColor="#26282A"
+            android:strokeWidth="1.2"
+            android:strokeLineJoin="round"
+            android:pathData="M52,69.5 L68.5,69.5 L68.5,76.5 L52,76.5 Z" />
+    </group>
+
+    <!-- Sage note (middle) -->
+    <group android:rotation="-3" android:pivotX="53" android:pivotY="68">
+        <path
+            android:fillColor="#D4E9DD"
+            android:strokeColor="#26282A"
+            android:strokeWidth="1.15"
+            android:strokeLineJoin="round"
+            android:pathData="M45,65 L60,65 L60,71.5 L45,71.5 Z" />
+    </group>
+
+    <!-- Peach note (top tucked slip) -->
+    <group android:rotation="7" android:pivotX="55" android:pivotY="59">
+        <path
+            android:fillColor="#FAE0CF"
+            android:strokeColor="#26282A"
+            android:strokeWidth="1.15"
+            android:strokeLineJoin="round"
+            android:pathData="M47,55.8 L61.5,55.8 L61.5,62 L47,62 Z" />
+        <path
+            android:strokeColor="#26282A"
+            android:strokeAlpha="0.32"
+            android:strokeWidth="0.9"
+            android:pathData="M48,58.9 L60.5,58.9" />
+    </group>
+
+    <!-- Soft glass front sheen reflection -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.46"
+        android:pathData="M39.2,55 C38.5,61 38.5,69 39.6,75 L43.2,75.4 C42.4,69 42.4,61 43,55.2 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.28"
+        android:pathData="M44.5,56.5 L46.2,56.5 L46.2,74 L44.5,74 Z" />
+
+    <!-- Right subtle glass wall depth tint -->
+    <path
+        android:fillColor="#8DA8A3"
+        android:fillAlpha="0.18"
+        android:pathData="M67.5,55 C68.5,62 68.5,70 67.5,76.5 L71.2,75.5 L71.2,55.5 Z" />
+
+    <!-- Crisp outer ink contour of jar body & neck -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#26282A"
+        android:strokeWidth="2.1"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M43,40 L65,40 L65,44 C65,48.5 72.5,50 72.5,56.5 L72.5,73.5 C72.5,78 69.2,80 64.5,80 L43.5,80 C38.8,80 35.5,78 35.5,73.5 L35.5,56.5 C35.5,50 43,48.5 43,44 Z" />
+
+    <!-- Subtle bottom glass base curve -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#26282A"
+        android:strokeAlpha="0.25"
+        android:strokeWidth="1.0"
+        android:strokeLineCap="round"
+        android:pathData="M40.5,76.2 Q54,78.5 67.5,76.2" />
+
+    <!-- Twine wrap around jar neck -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#756A5D"
+        android:strokeWidth="2.0"
+        android:strokeLineCap="round"
+        android:pathData="M42.8,44 Q54,45.8 65.2,44" />
+
+    <!-- Hanging cream archival tag tilted gently right -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#756A5D"
+        android:strokeWidth="1.35"
+        android:strokeLineCap="round"
+        android:pathData="M62,44.6 Q66,47 67.5,50.5" />
+    <group android:rotation="10" android:pivotX="67.5" android:pivotY="50.5">
+        <path
+            android:fillColor="#FAF6EE"
+            android:strokeColor="#26282A"
+            android:strokeWidth="1.35"
+            android:strokeLineJoin="round"
+            android:pathData="M62.5,52 L67.5,48.5 L72.5,52 L72.5,63 C72.5,64 71.8,64.6 70.8,64.6 L64.2,64.6 C63.2,64.6 62.5,64 62.5,63 Z" />
+        <path
+            android:fillColor="#26282A"
+            android:pathData="M66.4,52.2 A1.1,1.1 0 1,0 68.6,52.2 A1.1,1.1 0 1,0 66.4,52.2 Z" />
+        <!-- Minimalist terracotta accent stripe on tag -->
+        <path
+            android:strokeColor="#B56A5C"
+            android:strokeWidth="1.4"
+            android:strokeLineCap="round"
+            android:pathData="M64.8,57.2 L70.2,57.2" />
+        <path
+            android:strokeColor="#26282A"
+            android:strokeAlpha="0.55"
+            android:strokeWidth="1.0"
+            android:strokeLineCap="round"
+            android:pathData="M65.4,60.2 L69.6,60.2" />
+    </group>
+
+    <!-- Neck shadow under porcelain lid -->
+    <path
+        android:fillColor="#26282A"
+        android:fillAlpha="0.22"
+        android:pathData="M42.5,39.8 L65.5,39.8 L65.5,41.8 L42.5,41.8 Z" />
+
+    <!-- Sculpted porcelain lid dome & overhanging skirt -->
+    <path
+        android:fillColor="#EFE9E0"
+        android:strokeColor="#26282A"
+        android:strokeWidth="1.95"
+        android:strokeLineJoin="round"
+        android:pathData="M40.2,37.8 C40.2,33.5 46,32.2 54,32.2 C62,32.2 67.8,33.5 67.8,37.8 L67.8,39.6 C67.8,40.5 66.9,41 65.8,41 L42.2,41 C41.1,41 40.2,40.5 40.2,39.6 Z" />
+
+    <!-- Porcelain dome specular highlight -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.68"
+        android:pathData="M43.2,36.8 C44.5,34.4 48.2,33.6 52.8,33.6 C50.5,35.2 46.8,36.2 43.2,36.8 Z" />
+
+    <!-- Subtle rim line on lid skirt -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#5C554C"
+        android:strokeAlpha="0.38"
+        android:strokeWidth="1.0"
+        android:pathData="M41.2,37.8 Q54,38.9 66.8,37.8" />
+
+    <!-- Porcelain waisted pedestal stem -->
+    <path
+        android:fillColor="#E2DBD0"
+        android:strokeColor="#26282A"
+        android:strokeWidth="1.5"
+        android:strokeLineJoin="round"
+        android:pathData="M50.8,32.4 L51.6,29.5 L56.4,29.5 L57.2,32.4 Z" />
+
+    <!-- Turned oblate porcelain finial knob -->
+    <path
+        android:fillColor="#F7F3EC"
+        android:strokeColor="#26282A"
+        android:strokeWidth="1.75"
+        android:pathData="M48.4,27.6 A5.6,3.4 0 1,0 59.6,27.6 A5.6,3.4 0 1,0 48.4,27.6 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.88"
+        android:pathData="M50.6,26.6 A2.1,1.0 0 1,0 54.8,26.6 A2.1,1.0 0 1,0 50.6,26.6 Z" />
+
+    <!-- Tiny yellow zigzag tape sparkle accent echoing note masking tape -->
+    <path
+        android:fillColor="#F7D443"
+        android:strokeColor="#26282A"
+        android:strokeWidth="1.2"
+        android:strokeLineJoin="round"
+        android:pathData="M31.5,33.5 L33.2,29.5 L34.9,33.5 L38.8,35.2 L34.9,36.9 L33.2,40.8 L31.5,36.9 L27.6,35.2 Z" />
+</vector>

@@ -1,0 +1,70 @@
+name: Build Glimpse iOS
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - "ios/**"
+      - ".github/workflows/build-ios.yml"
+
+jobs:
+  build-ios:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select latest Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)"
+          xcodebuild -version
+
+      - name: Build unsigned device IPA (for AltStore / Sideloadly)
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project Glimpse.xcodeproj \
+            -scheme Glimpse \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            clean build
+
+          mkdir -p dist/Payload
+          cp -R build/Build/Products/Release-iphoneos/Glimpse.app dist/Payload/Glimpse.app
+          cd dist
+          zip -r -9 ../Glimpse-iOS-unsigned.ipa Payload
+          cd ..
+
+      - name: Build iOS Simulator app
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project Glimpse.xcodeproj \
+            -scheme Glimpse \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build-sim \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+          cd build-sim/Build/Products/Release-iphonesimulator
+          zip -r -9 ../../../../Glimpse-iOS-Simulator.app.zip Glimpse.app
+
+      - name: Upload Glimpse unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Glimpse-iOS-unsigned-ipa
+          path: ios/Glimpse-iOS-unsigned.ipa
+
+      - name: Upload Glimpse Simulator app
+        uses: actions/upload-artifact@v4
+        with:
+          name: Glimpse-iOS-Simulator
+          path: ios/Glimpse-iOS-Simulator.app.zip

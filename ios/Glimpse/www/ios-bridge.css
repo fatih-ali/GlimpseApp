@@ -1,0 +1,99 @@
+/* =========================================================================
+   iOS WKWebView polish & 120Hz ProMotion smoothness tuning.
+   Keeps identical visual design to Android while preventing Safari auto-zoom,
+   long-press callouts, scroll hitching, and older iOS viewport quirks.
+   ========================================================================= */
+
+html[data-platform="ios"],
+html[data-platform="ios"] body {
+  height: 100%;
+  height: -webkit-fill-available;
+  height: 100dvh;
+  min-height: 100%;
+  min-height: -webkit-fill-available;
+  min-height: 100dvh;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  overscroll-behavior: none;
+}
+
+/* Prevent iOS Safari/WKWebView forced auto-zoom when focusing inputs/textareas (<16px) */
+html[data-platform="ios"] .note-textarea,
+html[data-platform="ios"] #search-input,
+html[data-platform="ios"] .settings-input {
+  font-size: 16px !important;
+}
+
+html[data-platform="ios"] .note-textarea {
+  line-height: 26px !important;
+}
+
+html[data-platform="ios"] .note-textarea::placeholder {
+  font-size: 15.5px !important;
+}
+
+html[data-platform="ios"] input,
+html[data-platform="ios"] textarea {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+/* Kill iOS long-press link/image callout menu during swipes, cat pets & jar shakes */
+html[data-platform="ios"] button,
+html[data-platform="ios"] canvas,
+html[data-platform="ios"] img,
+html[data-platform="ios"] .slip-card,
+html[data-platform="ios"] .reader-card,
+html[data-platform="ios"] .guide-sheet,
+html[data-platform="ios"] .week-tile {
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
+}
+
+/* Native momentum scrolling on inner sheets & masonry drawer */
+html[data-platform="ios"] .drawer-content,
+html[data-platform="ios"] .composer-modal,
+html[data-platform="ios"] .reader-card,
+html[data-platform="ios"] .week-picker-list,
+html[data-platform="ios"] .settings-card {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Ensure crisp GPU compositing at 60Hz / 120Hz ProMotion without subpixel jitter */
+html[data-platform="ios"] #jar-canvas,
+html[data-platform="ios"] .guide-sheet,
+html[data-platform="ios"] .reader-card,
+html[data-platform="ios"] .reader-peek-card {
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+/* Prefix fallback for WebKit backdrop-filter where needed */
+html[data-platform="ios"] .composer-modal,
+html[data-platform="ios"] .picker-backdrop {
+  -webkit-backdrop-filter: blur(5px);
+}
+
+/* Clean search input rendering on iOS WebKit */
+html[data-platform="ios"] input[type="search"] {
+  -webkit-appearance: none;
+  appearance: none;
+  border-radius: 999px;
+}
+
+html[data-platform="ios"] input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+}
+
+/* Fast, zero-300ms-delay tap response on controls */
+html[data-platform="ios"] button,
+html[data-platform="ios"] .slip-card,
+html[data-platform="ios"] .week-tile,
+html[data-platform="ios"] .tone-swatch,
+html[data-platform="ios"] .guide-dot {
+  touch-action: manipulation;
+}

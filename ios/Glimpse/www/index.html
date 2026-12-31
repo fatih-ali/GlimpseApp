@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Glimpse — 2027</title>
+  <meta name="description" content="Collect one good memory every week of 2027 in an interactive glass jar." />
+  <link rel="stylesheet" href="fonts/fonts.css" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="android-bridge.css" />
+  <link rel="stylesheet" href="ios-bridge.css" />
+</head>
+<body data-style-mode="tint">
+  <!-- Architectural diagonal sunlight & shadow backdrop (inspired by reference video) -->
+  <div class="sunbeam-backdrop" id="sunbeam-backdrop" aria-hidden="true"></div>
+  <!-- Subtle archival paper grain -->
+  <div class="grain-overlay" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- Top Editorial Header (Abeto-inspired) -->
+    <header class="top-bar">
+      <div class="brand-group">
+        <span class="brand-eyebrow">2027</span>
+        <h1 class="brand-title">
+          <button
+            type="button"
+            id="owner-name-btn"
+            class="owner-name-btn"
+            title="Click to rename your jar"
+            aria-label="Rename your jar"
+          >
+            <span id="owner-name-text">Glimpse</span>
+          </button>
+        </h1>
+        <p class="brand-subtitle">Write the best thing that happened to you this week.</p>
+      </div>
+
+      <div class="top-meta">
+        <div class="countdown-label" id="countdown-label">Preparing 2027…</div>
+        <div class="header-actions">
+          <button
+            type="button"
+            id="sound-toggle"
+            class="icon-pill"
+            title="Toggle gentle sounds"
+            aria-label="Toggle gentle sounds"
+            aria-pressed="true"
+          >
+            <svg id="sound-on-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+            </svg>
+            <svg id="sound-off-icon" class="hidden" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
+              <line x1="23" y1="9" x2="17" y2="15"></line>
+              <line x1="17" y1="9" x2="23" y2="15"></line>
+            </svg>
+          </button>
+          <button
+            type="button"
+            id="settings-btn"
+            class="icon-pill"
+            title="Backup & jar settings"
+            aria-label="Backup and jar settings"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="1.4"></circle>
+              <circle cx="19" cy="12" r="1.4"></circle>
+              <circle cx="5" cy="12" r="1.4"></circle>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Split Stage: Jar Diorama + Tactile Note Composer -->
+    <main class="stage">
+      <!-- Left / Centerpiece: Interactive 3D Cel-Shaded Glass Jar Diorama -->
+      <section class="jar-section" aria-label="Your 2027 memory jar">
+        <p id="touch-jar-tip" class="touch-jar-tip">shake phone for a random card</p>
+
+        <div class="jar-viewport" id="jar-viewport">
+          <canvas
+            id="jar-canvas"
+            width="580"
+            height="540"
+            role="button"
+            tabindex="0"
+            aria-label="3D glass memory jar. Drag to orbit, or click the jar to open and view memories inside."
+          ></canvas>
+
+          <div class="jar-hover-hint" id="jar-hover-hint" aria-hidden="true">
+            click lid to open · drag to shake
+          </div>
+        </div>
+
+        <!-- Action buttons centered beneath the hero jar -->
+        <div class="jar-status">
+          <div class="status-pills">
+            <button
+              type="button"
+              id="open-composer-btn"
+              class="solid-action-btn add-note-btn"
+              aria-label="Write a new memory note"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+              </svg>
+              <span>Add note</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Quiet Minimal Footer -->
+    <footer class="quiet-footer">
+      <span class="footer-progress" id="footer-progress">0 / 52 weeks filled</span>
+    </footer>
+  </div>
+
+  <!-- Blurred Modal Composer Overlay (hidden on launch until "Add note" is tapped) -->
+  <div class="composer-modal hidden" id="composer-modal" role="dialog" aria-modal="true" aria-label="Write a weekly memory note">
+    <section class="composer-section" aria-label="Write a weekly memory note">
+      <article class="note-card deckle-sheet" id="note-card" data-tone="alabaster">
+        <div class="note-tape paper-clip-deco" aria-hidden="true"></div>
+        <div class="paper-botanical-deco" aria-hidden="true"></div>
+
+        <div class="note-header">
+          <div class="week-picker-wrap">
+            <div class="week-select-shell" id="week-select-shell">
+              <button
+                type="button"
+                id="week-dropdown-btn"
+                class="week-dropdown-btn"
+                aria-haspopup="listbox"
+                aria-expanded="false"
+                aria-controls="week-dropdown-menu"
+                aria-label="Choose week"
+              >
+                <span class="week-select-display" id="week-select-display">Week 1</span>
+                <svg class="week-select-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
+              <div class="week-dropdown-menu hidden" id="week-dropdown-menu" role="listbox" aria-label="Choose week"></div>
+              <select id="week-select" class="sr-only" tabindex="-1" aria-hidden="true"></select>
+            </div>
+            <span class="week-range" id="week-range">Jan 1 – Jan 7, 2027</span>
+          </div>
+
+          <div class="note-header-right">
+            <div class="note-date-wrap">
+              <label for="note-date" class="sr-only">Memory date</label>
+              <input type="date" id="note-date" class="sr-only" tabindex="-1" aria-hidden="true" />
+              <button type="button" id="note-date-btn" class="note-date-pill" aria-label="Choose memory date">
+                <span id="note-date-display">Jan 1, 2027</span>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="4" width="18" height="18" rx="3"></rect>
+                  <line x1="16" y1="2" x2="16" y2="6"></line>
+                  <line x1="8" y1="2" x2="8" y2="6"></line>
+                  <line x1="3" y1="10" x2="21" y2="10"></line>
+                </svg>
+              </button>
+            </div>
+            <button
+              type="button"
+              id="close-composer-btn"
+              class="composer-close-btn"
+              aria-label="Close note composer"
+              title="Close"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="note-body">
+          <label for="note-title" class="sr-only">Memory headline</label>
+          <input
+            type="text"
+            id="note-title"
+            class="note-title-input"
+            maxlength="72"
+            placeholder="A quiet headline (optional)"
+            autocomplete="off"
+          />
+
+          <label for="note-text" class="sr-only">Best memory of the week</label>
+          <textarea
+            id="note-text"
+            class="note-textarea"
+            rows="4"
+            maxlength="1200"
+            placeholder="Write something good that happened this week…"
+          ></textarea>
+
+          <!-- Photo attachment preview (mini Polaroid) -->
+          <div class="photo-attachment hidden" id="photo-attachment">
+            <div class="polaroid-preview">
+              <div class="polaroid-tape" aria-hidden="true"></div>
+              <img id="photo-preview-img" src="" alt="Attached memory photo preview" />
+              <button
+                type="button"
+                id="remove-photo-btn"
+                class="remove-photo-btn"
+                title="Remove photo"
+                aria-label="Remove attached photo"
+              >
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
+            </div>
+            <span class="photo-caption-hint" id="photo-filename">Photo attached</span>
+          </div>
+        </div>
+
+        <!-- Composer Footer Controls -->
+        <div class="note-controls">
+          <div class="note-tools-left">
+            <input
+              type="file"
+              id="photo-input"
+              accept="image/*"
+              class="sr-only"
+            />
+            <button
+              type="button"
+              id="add-photo-btn"
+              class="tool-btn"
+              title="Add a photo to this memory (or drag & drop)"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="3" ry="3"></rect>
+                <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                <polyline points="21 15 16 10 5 21"></polyline>
+              </svg>
+              <span id="add-photo-label">Add photo</span>
+            </button>
+
+            <div class="tone-swatches" role="radiogroup" aria-label="Note paper color">
+              <button type="button" class="tone-swatch active" data-tone="alabaster" title="Handmade Cream" aria-label="Handmade Cream note" aria-checked="true"></button>
+              <button type="button" class="tone-swatch" data-tone="blush" title="Blush Rose" aria-label="Blush Rose note" aria-checked="false"></button>
+              <button type="button" class="tone-swatch" data-tone="butter" title="Soft Butter" aria-label="Soft Butter note" aria-checked="false"></button>
+              <button type="button" class="tone-swatch" data-tone="sage" title="Mint Sage" aria-label="Mint Sage note" aria-checked="false"></button>
+              <button type="button" class="tone-swatch" data-tone="sky" title="Sky Mist" aria-label="Sky Mist note" aria-checked="false"></button>
+              <button type="button" class="tone-swatch" data-tone="lavender" title="Lavender Cloud" aria-label="Lavender Cloud note" aria-checked="false"></button>
+              <button type="button" class="tone-swatch" data-tone="peach" title="Peach Cream" aria-label="Peach Cream note" aria-checked="false"></button>
+            </div>
+          </div>
+
+          <div class="char-counter" id="char-counter">0 / 1200</div>
+        </div>
+
+        <div class="note-drop-overlay" id="note-drop-overlay" aria-hidden="true">
+          <span>Drop your photo onto this note</span>
+        </div>
+
+        <div class="note-submit-row">
+          <span class="shortcut-hint">Ctrl + Enter</span>
+          <button type="button" id="put-in-jar-btn" class="put-in-jar-btn">
+            <span class="btn-label">Fold &amp; toss in jar</span>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 5v14"></path>
+              <path d="m19 12-7 7-7-7"></path>
+            </svg>
+          </button>
+        </div>
+      </article>
+    </section>
+  </div>
+
+  <!-- Flying Animation Container (for note folding & dropping into jar) -->
+  <div id="flight-layer" class="flight-layer" aria-hidden="true"></div>
+
+  <!-- Opened Jar Overlay Drawer -->
+  <div class="drawer-backdrop hidden" id="jar-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+    <div class="drawer-panel">
+      <div class="drawer-header">
+        <div class="drawer-title-group">
+          <h2 class="drawer-title" id="drawer-title">Memories inside</h2>
+          <span class="drawer-stats-sub" id="drawer-stats">0 memories · 0 photos</span>
+        </div>
+
+        <div class="drawer-header-actions">
+          <button type="button" id="drawer-search-toggle" class="drawer-icon-btn" title="Search memories" aria-label="Search memories" aria-expanded="false">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+          </button>
+          <button type="button" id="random-memory-btn" class="drawer-icon-btn" title="Pick a random memory" aria-label="Pick a random memory">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="16 3 21 3 21 8"></polyline>
+              <line x1="4" y1="20" x2="21" y2="3"></line>
+              <polyline points="21 16 21 21 16 21"></polyline>
+              <line x1="15" y1="15" x2="21" y2="21"></line>
+              <line x1="4" y1="4" x2="9" y2="9"></line>
+            </svg>
+          </button>
+          <button type="button" id="drawer-settings-btn" class="drawer-icon-btn" title="Export & manage jar" aria-label="Export and manage jar">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+              <circle cx="5" cy="12" r="1.2" fill="currentColor"></circle>
+              <circle cx="12" cy="12" r="1.2" fill="currentColor"></circle>
+              <circle cx="19" cy="12" r="1.2" fill="currentColor"></circle>
+            </svg>
+          </button>
+          <button type="button" id="close-drawer-btn" class="drawer-icon-btn drawer-close-x" aria-label="Close jar">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Calm Single-Row View & Filter Bar -->
+      <div class="drawer-toolbar">
+        <div class="view-toggle" role="tablist" aria-label="View mode">
+          <button type="button" class="view-btn active" data-view="grid" role="tab" aria-selected="true">Notes</button>
+          <button type="button" class="view-btn" data-view="weeks" role="tab" aria-selected="false">Calendar</button>
+        </div>
+
+        <div class="filter-group">
+          <button type="button" class="filter-chip active" data-filter="all">All</button>
+          <button type="button" class="filter-chip" data-filter="photos">Photos</button>
+        </div>
+      </div>
+
+      <!-- Expandable Search Bar (hidden until search icon is tapped) -->
+      <div class="drawer-search-bar hidden" id="drawer-search-bar">
+        <div class="search-wrap">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+            <circle cx="11" cy="11" r="7"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="search" id="search-input" placeholder="Search memories…" aria-label="Search memories" />
+          <button type="button" id="drawer-search-clear" class="search-clear-btn" aria-label="Close search">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Drawer Body -->
+      <div class="drawer-content" id="drawer-content">
+        <div class="notes-grid" id="notes-grid"></div>
+        <div class="weeks-map hidden" id="weeks-map"></div>
+        <div class="drawer-empty hidden" id="drawer-empty">
+          <p class="drawer-empty-title">Your jar is quiet for now.</p>
+          <p class="drawer-empty-sub">Write your first weekly note and fold it into your jar to begin collecting 2027.</p>
+          <div class="drawer-empty-actions">
+            <button type="button" id="empty-write-btn" class="editorial-btn editorial-btn-dark">Write a note</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Unfolded Memory Reader Modal -->
+  <div class="reader-backdrop hidden" id="reader-modal" role="dialog" aria-modal="true" aria-labelledby="reader-title">
+    <div class="reader-stack-wrap">
+      <div class="reader-peek-card hidden" id="reader-peek-card" data-tone="alabaster" aria-hidden="true"></div>
+      <div class="reader-shell" id="reader-shell">
+      <div class="reader-card" id="reader-card" data-tone="alabaster">
+
+      <div class="reader-top">
+        <div class="reader-meta">
+          <span class="reader-week" id="reader-week">Week 1</span>
+          <span class="reader-dot">·</span>
+          <span class="reader-date" id="reader-date">January 1, 2027</span>
+        </div>
+
+        <div class="reader-actions">
+          <button type="button" id="reader-edit-btn" class="icon-pill" title="Edit memory" aria-label="Edit memory">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 20h9"></path>
+              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+            </svg>
+          </button>
+          <button type="button" id="reader-delete-btn" class="icon-pill" title="Remove from jar" aria-label="Delete memory">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+              <path d="M10 11v6"></path>
+              <path d="M14 11v6"></path>
+              <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+            </svg>
+          </button>
+          <button type="button" id="reader-close-btn" class="icon-pill" title="Fold back into jar" aria-label="Close memory">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Read Mode -->
+      <div id="reader-view-mode" class="reader-body">
+        <figure class="reader-photo-wrap hidden" id="reader-photo-wrap">
+          <img id="reader-photo" src="" alt="Memory photograph" />
+        </figure>
+        <h3 class="reader-title" id="reader-title"></h3>
+        <p class="reader-text" id="reader-text"></p>
+      </div>
+
+      <!-- Edit Mode -->
+      <div id="reader-edit-mode" class="reader-body hidden">
+        <input type="text" id="edit-title-input" class="note-title-input" maxlength="72" placeholder="Headline (optional)" />
+        <textarea id="edit-text-input" class="note-textarea" rows="6" maxlength="1200"></textarea>
+
+        <div class="edit-controls-panel">
+          <div class="edit-meta-row">
+            <select id="edit-week-select" class="sr-only" tabindex="-1" aria-hidden="true"></select>
+            <button type="button" id="edit-week-btn" class="week-dropdown-btn edit-week-pill" aria-label="Choose memory week">
+              <span class="week-select-display" id="edit-week-display">Week 1</span>
+              <svg class="week-select-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
+            <input type="date" id="edit-date-input" class="sr-only" tabindex="-1" aria-hidden="true" />
+            <button type="button" id="edit-date-btn" class="note-date-pill" aria-label="Choose memory date">
+              <span id="edit-date-display">Jan 1, 2027</span>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="18" rx="3"></rect>
+                <line x1="16" y1="2" x2="16" y2="6"></line>
+                <line x1="8" y1="2" x2="8" y2="6"></line>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+              </svg>
+            </button>
+          </div>
+
+          <div class="edit-tools-row">
+            <div class="edit-photo-row">
+              <input type="file" id="edit-photo-input" accept="image/*" class="sr-only" />
+              <button type="button" id="edit-change-photo-btn" class="tool-btn">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="18" height="18" rx="3" ry="3"></rect>
+                  <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                  <polyline points="21 15 16 10 5 21"></polyline>
+                </svg>
+                <span id="edit-change-photo-label">Change photo</span>
+              </button>
+              <button type="button" id="edit-remove-photo-btn" class="tool-btn tool-btn-subtle-danger hidden">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="3 6 5 6 21 6"></polyline>
+                  <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                  <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+                </svg>
+                <span>Remove photo</span>
+              </button>
+            </div>
+
+            <div class="edit-tone-group">
+              <div class="tone-swatches" id="edit-tone-swatches" role="radiogroup" aria-label="Note paper color">
+                <button type="button" class="tone-swatch" data-tone="alabaster" title="Handmade Cream" aria-label="Handmade Cream note" aria-checked="false"></button>
+                <button type="button" class="tone-swatch" data-tone="blush" title="Blush Rose" aria-label="Blush Rose note" aria-checked="false"></button>
+                <button type="button" class="tone-swatch" data-tone="butter" title="Soft Butter" aria-label="Soft Butter note" aria-checked="false"></button>
+                <button type="button" class="tone-swatch" data-tone="sage" title="Mint Sage" aria-label="Mint Sage note" aria-checked="false"></button>
+                <button type="button" class="tone-swatch" data-tone="sky" title="Sky Mist" aria-label="Sky Mist note" aria-checked="false"></button>
+                <button type="button" class="tone-swatch" data-tone="lavender" title="Lavender Cloud" aria-label="Lavender Cloud note" aria-checked="false"></button>
+                <button type="button" class="tone-swatch" data-tone="peach" title="Peach Cream" aria-label="Peach Cream note" aria-checked="false"></button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="edit-actions">
+          <button type="button" id="edit-cancel-btn" class="editorial-btn">Cancel</button>
+          <button type="button" id="edit-save-btn" class="editorial-btn editorial-btn-dark">Save changes</button>
+        </div>
+      </div>
+
+      <div class="reader-nav" id="reader-nav">
+        <button type="button" id="reader-prev-btn" class="nav-link">← Previous</button>
+        <span id="reader-index" class="reader-index">1 of 1</span>
+        <button type="button" id="reader-next-btn" class="nav-link">Next →</button>
+      </div>
+      </div>
+      <div class="reader-tape paper-clip-deco" aria-hidden="true"></div>
+      <div class="paper-botanical-deco" aria-hidden="true"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings & Backup Modal -->
+  <div class="modal-backdrop hidden" id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="settings-card">
+      <div class="settings-header">
+        <h2 class="settings-title" id="settings-title">Jar settings</h2>
+        <button type="button" id="close-settings-btn" class="icon-pill" aria-label="Close settings">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="settings-field">
+        <label for="settings-owner-input" class="settings-label">Jar name</label>
+        <div class="settings-input-row">
+          <input type="text" id="settings-owner-input" class="settings-input" maxlength="36" placeholder="Glimpse" autocomplete="off" />
+          <button type="button" id="save-owner-btn" class="editorial-btn editorial-btn-dark">Save</button>
+        </div>
+      </div>
+
+      <div class="settings-divider"></div>
+
+      <div class="settings-group">
+        <div class="settings-group-head">
+          <span class="settings-label">Save &amp; backup</span>
+          <span class="settings-stat-chip" id="storage-stats-note" aria-live="polite">
+            <span class="settings-stat-dot" aria-hidden="true"></span>
+            <span class="settings-stat-text">Auto-saved</span>
+          </span>
+        </div>
+        <div class="settings-btn-row settings-btn-row-stack">
+          <button type="button" id="export-pdf-btn" class="editorial-btn editorial-btn-dark settings-primary-save">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <line x1="12" y1="18" x2="12" y2="12"></line>
+              <polyline points="9 15 12 18 15 15"></polyline>
+            </svg>
+            <span>Save PDF yearbook</span>
+          </button>
+          <div class="settings-btn-grid">
+            <button type="button" id="export-btn" class="editorial-btn settings-action-btn">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              <span>Export JSON</span>
+            </button>
+            <input type="file" id="import-input" accept="application/json,.json" class="sr-only" />
+            <button type="button" id="import-btn" class="editorial-btn settings-action-btn">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+              </svg>
+              <span>Import backup</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-divider"></div>
+
+      <div class="settings-group">
+        <span class="settings-label">Guide &amp; reset</span>
+        <div class="settings-btn-grid">
+          <button type="button" id="open-guide-btn" class="editorial-btn settings-action-btn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+            </svg>
+            <span>User guide</span>
+          </button>
+          <button type="button" id="clear-jar-btn" class="editorial-btn settings-action-btn editorial-btn-subtle-danger">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+              <path d="M10 11v6"></path>
+              <path d="M14 11v6"></path>
+              <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+            </svg>
+            <span>Empty jar</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="settings-version-row">
+        <span id="app-version-label">v1.0.0</span>
+        <span aria-hidden="true">·</span>
+        <button type="button" id="check-update-btn" class="settings-update-link">Check for updates</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quiet In-App Update Banner (shown only when a newer GitHub Release is available) -->
+  <div class="update-banner hidden" id="update-banner" role="status" aria-live="polite">
+    <div class="update-banner-copy">
+      <strong id="update-banner-title">Update available</strong>
+      <span id="update-banner-sub">Tap to download the latest Glimpse</span>
+    </div>
+    <div class="update-banner-actions">
+      <button type="button" id="update-download-btn" class="update-banner-cta">Update</button>
+      <button type="button" id="update-dismiss-btn" class="update-banner-close" aria-label="Dismiss update notice">×</button>
+    </div>
+  </div>
+
+  <!-- Interactive Welcome & User Guide Modal (auto-shows once on first launch; re-openable from Settings) -->
+  <div class="guide-backdrop hidden" id="guide-modal" role="dialog" aria-modal="true" aria-labelledby="guide-title">
+    <div class="guide-sheet" id="guide-sheet" data-tone="alabaster">
+      <span class="guide-paperclip" aria-hidden="true"></span>
+      <span class="guide-sprig" aria-hidden="true"></span>
+
+      <div class="guide-top">
+        <span class="guide-eyebrow" id="guide-step-label">1 / 6 · The Idea</span>
+        <button type="button" id="guide-skip-btn" class="guide-skip-link" aria-label="Skip guide">Skip</button>
+      </div>
+
+      <div class="guide-stage" id="guide-stage">
+        <div class="guide-visual" id="guide-visual" aria-hidden="true"></div>
+        <h2 class="guide-title" id="guide-title">Why Glimpse?</h2>
+        <p class="guide-body" id="guide-body"></p>
+        <div class="guide-interactive" id="guide-interactive"></div>
+      </div>
+
+      <div class="guide-footer">
+        <button type="button" id="guide-prev-btn" class="guide-nav-btn" aria-label="Previous slide">Back</button>
+        <div class="guide-dots" id="guide-dots" role="tablist" aria-label="Guide slides"></div>
+        <button type="button" id="guide-next-btn" class="editorial-btn editorial-btn-dark guide-next-btn">Next</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Editorial Date Picker Modal -->
+  <div class="picker-backdrop hidden" id="custom-date-modal" role="dialog" aria-modal="true" aria-label="Choose date">
+    <div class="picker-card" id="custom-date-card" data-tone="alabaster">
+      <div class="picker-tape" aria-hidden="true"></div>
+      <div class="picker-top">
+        <div>
+          <span class="picker-eyebrow" id="date-picker-year">2027</span>
+          <h3 class="picker-title" id="date-picker-month">January</h3>
+        </div>
+        <div class="picker-nav-group">
+          <button type="button" id="date-prev-month" class="picker-circle-btn" aria-label="Previous month">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+          </button>
+          <button type="button" id="date-next-month" class="picker-circle-btn" aria-label="Next month">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="cal-weekdays" aria-hidden="true">
+        <span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>
+      </div>
+      <div class="cal-grid" id="date-picker-grid"></div>
+
+      <div class="picker-footer">
+        <button type="button" id="date-today-btn" class="text-link">Today</button>
+        <button type="button" id="date-cancel-btn" class="editorial-btn picker-cancel-btn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Editorial Week Picker Modal -->
+  <div class="picker-backdrop hidden" id="custom-week-modal" role="dialog" aria-modal="true" aria-label="Choose week">
+    <div class="picker-card picker-week-card" id="custom-week-card" data-tone="alabaster">
+      <div class="picker-tape" aria-hidden="true"></div>
+      <div class="picker-top">
+        <div>
+          <span class="picker-eyebrow">2027</span>
+          <h3 class="picker-title">Choose week</h3>
+        </div>
+        <button type="button" id="week-picker-close-btn" class="picker-circle-btn" aria-label="Close week picker">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="week-picker-list" id="custom-week-list" role="listbox" aria-label="Weeks of 2027"></div>
+    </div>
+  </div>
+
+  <!-- Lightbox for full-size photo inspection -->
+  <div class="lightbox hidden" id="photo-lightbox" role="dialog" aria-modal="true" aria-label="Full photograph">
+    <img id="lightbox-img" src="" alt="Full resolution memory photo" />
+  </div>
+
+  <!-- Toast feedback -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="sound.js"></script>
+  <script src="storage.js"></script>
+  <script src="jar-canvas.js"></script>
+  <script src="app.js"></script>
+  <script src="android-bridge.js"></script>
+  <script src="ios-bridge.js"></script>
+</body>
+</html>

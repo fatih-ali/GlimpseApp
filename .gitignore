@@ -1,0 +1,31 @@
+# Build & OS noise
+.DS_Store
+Thumbs.db
+*.log
+
+# Android
+android/.gradle/
+android/.idea/
+android/local.properties
+android/build/
+android/app/build/
+android/*.iml
+android/app/*.iml
+android/.cxx/
+*.jks
+*.keystore
+
+# iOS
+ios/build/
+ios/build-sim/
+ios/dist/
+ios/DerivedData/
+ios/*.xcarchive
+ios/**/*.xcuserstate
+ios/**/xcuserdata/
+
+# Packaged binaries live in GitHub Releases (not git history)
+*.apk
+*.aab
+*.ipa
+*.app.zip
