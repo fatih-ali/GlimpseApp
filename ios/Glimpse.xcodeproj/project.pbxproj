@@ -323,7 +323,7 @@
 
 /* Begin XCConfigurationList section */
 		A10000000000000000000700 /* Build configuration list for PBXProject "Glimpse" */ = {
-			isa = XCBuildConfigurationList;
+			isa = XCConfigurationList;
 			buildConfigurations = (
 				A10000000000000000000801 /* Debug */,
 				A10000000000000000000802 /* Release */,
@@ -332,7 +332,7 @@
 			defaultConfigurationName = Release;
 		};
 		A10000000000000000000701 /* Build configuration list for PBXNativeTarget "Glimpse" */ = {
-			isa = XCBuildConfigurationList;
+			isa = XCConfigurationList;
 			buildConfigurations = (
 				A10000000000000000000803 /* Debug */,
 				A10000000000000000000804 /* Release */,
