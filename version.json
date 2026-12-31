@@ -4,5 +4,6 @@
   "releasedAt": "2026-12-31",
   "notes": "Initial public release — native Android SQLite + WebP storage, PDF yearbook export, refined Jar settings, and iOS Xcode/Actions project.",
   "androidApkUrl": "https://github.com/fatih-ali/GlimpseApp/releases/download/v1.0.0/Glimpse-2027.apk",
+  "iosIpaUrl": "https://github.com/fatih-ali/GlimpseApp/releases/download/v1.0.0/Glimpse-iOS-unsigned.ipa",
   "releaseUrl": "https://github.com/fatih-ali/GlimpseApp/releases/latest"
 }

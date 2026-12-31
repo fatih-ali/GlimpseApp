@@ -1,12 +1,22 @@
 name: Build Glimpse iOS
 
 on:
+  release:
+    types: [ published ]
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag to attach Glimpse-iOS-unsigned.ipa to (e.g. v1.0.0)"
+        required: false
+        type: string
   push:
     branches: [ main ]
     paths:
       - "ios/**"
       - ".github/workflows/build-ios.yml"
+
+permissions:
+  contents: write
 
 jobs:
   build-ios:
@@ -57,14 +67,22 @@ jobs:
           cd build-sim/Build/Products/Release-iphonesimulator
           zip -r -9 ../../../../Glimpse-iOS-Simulator.app.zip Glimpse.app
 
-      - name: Upload Glimpse unsigned IPA
+      - name: Upload Glimpse unsigned IPA artifact
         uses: actions/upload-artifact@v4
         with:
           name: Glimpse-iOS-unsigned-ipa
           path: ios/Glimpse-iOS-unsigned.ipa
 
-      - name: Upload Glimpse Simulator app
+      - name: Upload Glimpse Simulator app artifact
         uses: actions/upload-artifact@v4
         with:
           name: Glimpse-iOS-Simulator
           path: ios/Glimpse-iOS-Simulator.app.zip
+
+      - name: Attach unsigned IPA to GitHub Release (no login required to download)
+        if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.release_tag }}
+        run: |
+          gh release upload "$TAG" ios/Glimpse-iOS-unsigned.ipa --clobber

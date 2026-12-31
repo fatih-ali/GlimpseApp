@@ -1,0 +1,17 @@
+{
+  "name": "Glimpse — 2027 Memory Jar",
+  "short_name": "Glimpse",
+  "description": "Collect one good memory every week of 2027 in an interactive glass jar.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#cfd8d4",
+  "theme_color": "#cfd8d4",
+  "icons": [
+    {
+      "src": "apple-touch-icon.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
