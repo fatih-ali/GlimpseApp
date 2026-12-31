@@ -14,6 +14,42 @@
   <link rel="stylesheet" href="fonts/fonts.css" />
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="android-bridge.css" />
+  <style>
+    /* Prevent iOS Safari forced zoom when focusing text inputs */
+    @supports (-webkit-touch-callout: none) {
+      .note-textarea, #search-input, .settings-input { font-size: 16px !important; }
+    }
+    .ios-install-hint {
+      position: fixed;
+      left: 50%;
+      bottom: max(14px, calc(env(safe-area-inset-bottom, 0px) + 10px));
+      transform: translateX(-50%);
+      z-index: 62;
+      width: min(calc(100vw - 24px), 348px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 10px 10px 14px;
+      border-radius: 18px;
+      border: 1px solid rgba(34, 37, 39, 0.12);
+      background: rgba(252, 251, 248, 0.96);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 14px 32px -12px rgba(20, 24, 26, 0.28), 0 2px 8px rgba(20, 24, 26, 0.08);
+      font-family: var(--font-sans, sans-serif);
+      color: #1f2224;
+    }
+    .ios-install-hint.hidden { display: none !important; }
+    .ios-install-hint-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .ios-install-hint-copy strong { font-size: 12.5px; font-weight: 600; }
+    .ios-install-hint-copy span { font-size: 11px; color: rgba(34, 37, 39, 0.66); line-height: 1.3; }
+    .ios-install-hint-close {
+      width: 28px; height: 28px; flex-shrink: 0;
+      border: none; border-radius: 999px; background: rgba(34, 37, 39, 0.06);
+      color: rgba(34, 37, 39, 0.68); font-size: 17px; line-height: 1; cursor: pointer;
+    }
+  </style>
 </head>
 <body data-style-mode="tint">
   <!-- Architectural diagonal sunlight & shadow backdrop (inspired by reference video) -->
@@ -693,5 +729,35 @@
   <script src="jar-canvas.js"></script>
   <script src="app.js"></script>
   <script src="android-bridge.js"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+    // One-time gentle "Add to Home Screen" tip only for iPhone/iPad Safari (never in standalone app)
+    (function () {
+      const ua = navigator.userAgent || "";
+      const isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      const isStandalone = window.navigator.standalone === true || window.matchMedia("(display-mode: standalone)").matches;
+      const isSafari = /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/i.test(ua);
+      if (!isIOS || isStandalone || !isSafari) return;
+      try { if (localStorage.getItem("glimpse_ios_a2hs_dismissed") === "1") return; } catch {}
+      const tip = document.createElement("div");
+      tip.className = "ios-install-hint";
+      tip.setAttribute("role", "status");
+      tip.innerHTML =
+        '<div class="ios-install-hint-copy">' +
+        "<strong>Install Glimpse on iPhone</strong>" +
+        "<span>Tap <b>Share</b> &rarr; <b>Add to Home Screen</b> for the full-screen app.</span>" +
+        "</div>" +
+        '<button type="button" class="ios-install-hint-close" aria-label="Dismiss">&times;</button>';
+      tip.querySelector("button").addEventListener("click", () => {
+        tip.classList.add("hidden");
+        try { localStorage.setItem("glimpse_ios_a2hs_dismissed", "1"); } catch {}
+      });
+      setTimeout(() => document.body.appendChild(tip), 1800);
+    })();
+  </script>
 </body>
 </html>
