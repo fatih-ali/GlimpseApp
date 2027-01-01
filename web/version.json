@@ -1,9 +1,9 @@
 {
-  "versionCode": 4,
-  "versionName": "1.1.1",
+  "versionCode": 5,
+  "versionName": "1.1.2",
   "releasedAt": "2027-01-01",
-  "notes": "Fixed Android voice note recording by switching to native MediaRecorder (fast AAC .m4a, zero WebView permission bugs).",
-  "androidApkUrl": "https://github.com/fatih-ali/GlimpseApp/releases/download/v1.1.1/Glimpse-2027.apk",
-  "iosIpaUrl": "https://github.com/fatih-ali/GlimpseApp/releases/download/v1.1.1/Glimpse-iOS-unsigned.ipa",
+  "notes": "Update alerts now pop up right on the main screen whenever a new version is out, and downloads use Android's native DownloadManager (no stuck browser sheet).",
+  "androidApkUrl": "https://github.com/fatih-ali/GlimpseApp/releases/download/v1.1.2/Glimpse-2027.apk",
+  "iosIpaUrl": "https://github.com/fatih-ali/GlimpseApp/releases/download/v1.1.2/Glimpse-iOS-unsigned.ipa",
   "releaseUrl": "https://github.com/fatih-ali/GlimpseApp/releases/latest"
 }

@@ -751,15 +751,14 @@
     </div>
   </div>
 
-  <!-- Quiet In-App Update Banner (shown only when a newer GitHub Release is available) -->
-  <div class="update-banner hidden" id="update-banner" role="status" aria-live="polite">
-    <div class="update-banner-copy">
-      <strong id="update-banner-title">Update available</strong>
-      <span id="update-banner-sub">Tap to download the latest Glimpse</span>
-    </div>
-    <div class="update-banner-actions">
-      <button type="button" id="update-download-btn" class="update-banner-cta">Update</button>
-      <button type="button" id="update-dismiss-btn" class="update-banner-close" aria-label="Dismiss update notice">×</button>
+  <!-- Prominent Frosted In-App Update Modal (auto-shows on launch when a newer release exists) -->
+  <div class="update-modal-backdrop hidden" id="update-banner" role="dialog" aria-modal="true" aria-labelledby="update-banner-title">
+    <div class="update-modal-card">
+      <div class="update-modal-badge" aria-hidden="true">New update</div>
+      <h2 class="update-modal-title" id="update-banner-title">Glimpse update available</h2>
+      <p class="update-modal-sub" id="update-banner-sub">Tap Update to download the latest version safely. All your memories stay untouched.</p>
+      <button type="button" id="update-download-btn" class="editorial-btn editorial-btn-dark update-modal-cta">Update now</button>
+      <button type="button" id="update-dismiss-btn" class="seal-peek-link">Later</button>
     </div>
   </div>
 
@@ -933,4 +932,5 @@
   </script>
 </body>
 </html>
+
 

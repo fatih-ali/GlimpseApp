@@ -3401,8 +3401,12 @@
     return false;
   };
 
-  // Quiet GitHub Releases update checker (zero telemetry, offline-safe).
-  const UPDATE_MANIFEST_URL = "https://raw.githubusercontent.com/fatih-ali/GlimpseApp/main/version.json";
+  // Prominent main-screen update checker (zero telemetry, offline-safe).
+  // Checks Render CDN first, falls back to raw GitHub, and re-checks on every app open/resume.
+  const UPDATE_MANIFEST_URLS = [
+    "https://glimpseapp.onrender.com/version.json",
+    "https://raw.githubusercontent.com/fatih-ali/GlimpseApp/main/version.json",
+  ];
   const RELEASES_PAGE_URL = "https://github.com/fatih-ali/GlimpseApp/releases/latest";
   const appVersionLabel = document.getElementById("app-version-label");
   const checkUpdateBtn = document.getElementById("check-update-btn");
@@ -3412,6 +3416,8 @@
   const updateDownloadBtn = document.getElementById("update-download-btn");
   const updateDismissBtn = document.getElementById("update-dismiss-btn");
   let pendingUpdateUrl = RELEASES_PAGE_URL;
+  let pendingUpdateVersion = "";
+  let lastAutoCheckMs = 0;
 
   function getInstalledVersion() {
     const ab = window.AndroidBridge;
@@ -3425,27 +3431,47 @@
     return { isAndroidNative: false, code: 1, name: "1.0.0" };
   }
 
-  function openExternalLink(url) {
-    const target = /^https:\/\//.test(String(url || "")) ? url : RELEASES_PAGE_URL;
-    if (window.AndroidBridge && typeof window.AndroidBridge.openExternalUrl === "function") {
-      window.AndroidBridge.openExternalUrl(target);
+  function triggerUpdateDownload() {
+    const ab = window.AndroidBridge;
+    if (ab && typeof ab.downloadApkUpdate === "function" && /\.apk(\?|$)/i.test(pendingUpdateUrl)) {
+      ab.downloadApkUpdate(pendingUpdateUrl, pendingUpdateVersion || "latest");
+      return;
+    }
+    const target = /^https:\/\//.test(String(pendingUpdateUrl || "")) ? pendingUpdateUrl : RELEASES_PAGE_URL;
+    if (ab && typeof ab.openExternalUrl === "function") {
+      ab.openExternalUrl(target);
       return;
     }
     window.open(target, "_blank", "noopener,noreferrer");
   }
 
+  async function fetchUpdateManifest() {
+    for (const base of UPDATE_MANIFEST_URLS) {
+      try {
+        const res = await fetch(`${base}?t=${Date.now()}`, { cache: "no-store" });
+        if (res.ok) return await res.json();
+      } catch {
+        // try next source
+      }
+    }
+    return null;
+  }
+
   async function checkForAppUpdate(opts = {}) {
     const manual = Boolean(opts.manual);
     const current = getInstalledVersion();
+    if (!manual && !current.isAndroidNative) return;
+    if (!manual && Date.now() - lastAutoCheckMs < 30000) return;
+    if (!manual) lastAutoCheckMs = Date.now();
+
     if (appVersionLabel) appVersionLabel.textContent = `v${current.name}`;
     if (manual && checkUpdateBtn) {
       checkUpdateBtn.disabled = true;
       checkUpdateBtn.textContent = "Checking…";
     }
     try {
-      const res = await fetch(`${UPDATE_MANIFEST_URL}?t=${Date.now()}`, { cache: "no-store" });
-      if (!res.ok) throw new Error("fetch_failed");
-      const data = await res.json();
+      const data = await fetchUpdateManifest();
+      if (!data) throw new Error("fetch_failed");
       const latestCode = Number(data.versionCode) || 0;
       const latestName = String(data.versionName || "").trim() || `${latestCode}`;
       const downloadUrl = (current.isAndroidNative && data.androidApkUrl)
@@ -3453,8 +3479,9 @@
         : String(data.releaseUrl || RELEASES_PAGE_URL);
       if (latestCode > current.code) {
         pendingUpdateUrl = downloadUrl;
+        pendingUpdateVersion = latestName;
         if (updateBannerTitle) updateBannerTitle.textContent = `Glimpse v${latestName} available`;
-        if (updateBannerSub) updateBannerSub.textContent = String(data.notes || "Tap Update to download safely.");
+        if (updateBannerSub) updateBannerSub.textContent = String(data.notes || "Tap Update now — all your memories stay safe.");
         if (updateBanner) updateBanner.classList.remove("hidden");
         if (manual && typeof showToast === "function") showToast(`Update v${latestName} is ready`);
       } else if (manual && typeof showToast === "function") {
@@ -3476,7 +3503,7 @@
   }
   if (updateDownloadBtn) {
     updateDownloadBtn.addEventListener("click", () => {
-      openExternalLink(pendingUpdateUrl);
+      triggerUpdateDownload();
       if (updateBanner) updateBanner.classList.add("hidden");
     });
   }
@@ -3486,7 +3513,10 @@
     });
   }
   if (getInstalledVersion().isAndroidNative) {
-    setTimeout(() => checkForAppUpdate({ manual: false }), 2400);
+    setTimeout(() => checkForAppUpdate({ manual: false }), 700);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) checkForAppUpdate({ manual: false });
+    });
   }
 
   init();

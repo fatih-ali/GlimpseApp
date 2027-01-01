@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.DownloadManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -17,6 +18,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.os.VibrationEffect
@@ -645,7 +647,10 @@ class MainActivity : Activity() {
                 if (uri.scheme != "https") return false
                 runOnUiThread {
                     try {
-                        startActivity(Intent(Intent.ACTION_VIEW, uri))
+                        val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        startActivity(intent)
                     } catch (_: ActivityNotFoundException) {
                         // No browser installed
                     }
@@ -653,6 +658,29 @@ class MainActivity : Activity() {
                 true
             } catch (_: Exception) {
                 false
+            }
+        }
+
+        @JavascriptInterface
+        fun downloadApkUpdate(url: String, versionName: String): Boolean {
+            val cleanVer = versionName.replace(Regex("[^a-zA-Z0-9._-]"), "").ifEmpty { "latest" }
+            val fileName = "Glimpse-$cleanVer.apk"
+            return try {
+                val uri = Uri.parse(url.trim())
+                if (uri.scheme != "https") return false
+                val dm = getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
+                    ?: return openExternalUrl("https://github.com/fatih-ali/GlimpseApp/releases/latest")
+                val req = DownloadManager.Request(uri)
+                    .setTitle("Glimpse $cleanVer update")
+                    .setDescription("Downloading update — tap when done to install")
+                    .setMimeType("application/vnd.android.package-archive")
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+                dm.enqueue(req)
+                notifyBackupResult(true, "Downloading in notification bar — tap when done to install.")
+                true
+            } catch (_: Exception) {
+                openExternalUrl("https://github.com/fatih-ali/GlimpseApp/releases/latest")
             }
         }
 
