@@ -889,7 +889,7 @@
     els.photoInput.value = "";
     els.photoPreviewImg.src = "";
     els.photoAttachment.classList.add("hidden");
-    els.addPhotoLabel.textContent = "Add photo";
+    els.addPhotoLabel.textContent = "Photo";
   }
 
   // ---------------- Blurred Note Composer Modal ----------------

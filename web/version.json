@@ -1,9 +1,9 @@
 {
-  "versionCode": 8,
-  "versionName": "1.4.0",
-  "releasedAt": "2027-01-01",
-  "notes": "Upgraded Studio & all 5 scenic 360° themes, real 3D snow-cap physics on the cat, rainy-season scalloped umbrella with raindrops, sleeker solid stationery Note Composer/Reader UI, frosted in-app Unseal/Delete confirmation modal, and non-overlapping top toast pill!",
-  "androidApkUrl": "https://github.com/fatih-ali/GlimpseApp/releases/download/v1.4.0/Glimpse-2027.apk",
-  "iosIpaUrl": "https://github.com/fatih-ali/GlimpseApp/releases/download/v1.4.0/Glimpse-iOS-unsigned.ipa",
+  "versionCode": 9,
+  "versionName": "1.4.1",
+  "releasedAt": "2027-01-02",
+  "notes": "Authentic handmade lined paper note design (stacked pad shadow, top-left brass paperclip clear of Close button, bottom-right botanical sprig) and a cleaner inside layout: inline character counter, single Photo/Voice/Seal row, and labeled Mood & Paper rows.",
+  "androidApkUrl": "https://github.com/fatih-ali/GlimpseApp/releases/download/v1.4.1/Glimpse-2027.apk",
+  "iosIpaUrl": "https://github.com/fatih-ali/GlimpseApp/releases/download/v1.4.1/Glimpse-iOS-unsigned.ipa",
   "releaseUrl": "https://github.com/fatih-ali/GlimpseApp/releases/latest"
 }
