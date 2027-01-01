@@ -27,6 +27,50 @@
   let editPendingAudioUrl = undefined;
   let editPendingAudioDur = 0;
   let activeSealUnsealCb = null;
+  let activeConfirmResolve = null;
+
+  function confirmAction({ title = "Are you sure?", message = "", confirmLabel = "Confirm", cancelLabel = "Cancel", tone = "default" } = {}) {
+    const modal = document.getElementById("confirm-modal");
+    const titleEl = document.getElementById("confirm-modal-title");
+    const bodyEl = document.getElementById("confirm-modal-body");
+    const okBtn = document.getElementById("confirm-ok-btn");
+    const cancelBtn = document.getElementById("confirm-cancel-btn");
+    const iconWrap = document.getElementById("confirm-icon-wrap");
+    if (!modal || !okBtn || !cancelBtn) {
+      return Promise.resolve(window.confirm(message || title));
+    }
+    if (activeConfirmResolve) {
+      activeConfirmResolve(false);
+      activeConfirmResolve = null;
+    }
+    if (titleEl) titleEl.textContent = title;
+    if (bodyEl) bodyEl.textContent = message;
+    okBtn.textContent = confirmLabel;
+    cancelBtn.textContent = cancelLabel;
+    okBtn.classList.toggle("is-danger", tone === "danger");
+    okBtn.classList.toggle("is-seal", tone === "seal");
+    if (iconWrap) {
+      iconWrap.classList.toggle("is-danger", tone === "danger");
+      iconWrap.classList.toggle("is-seal", tone === "seal");
+      iconWrap.innerHTML = tone === "danger"
+        ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>`
+        : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2.5"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>`;
+    }
+    modal.classList.remove("hidden");
+    window.AndroidBridge?.hapticLight?.();
+    return new Promise((resolve) => {
+      activeConfirmResolve = resolve;
+    });
+  }
+
+  function closeConfirmModal(accepted) {
+    document.getElementById("confirm-modal")?.classList.add("hidden");
+    if (activeConfirmResolve) {
+      const done = activeConfirmResolve;
+      activeConfirmResolve = null;
+      done(Boolean(accepted));
+    }
+  }
 
   let activeRecorder = null;
   let nativeRecording = false;
@@ -634,12 +678,26 @@
       window.AndroidBridge?.hapticLight?.();
     });
 
+    // Custom frosted confirmation modal buttons
+    document.getElementById("confirm-ok-btn")?.addEventListener("click", () => closeConfirmModal(true));
+    document.getElementById("confirm-cancel-btn")?.addEventListener("click", () => closeConfirmModal(false));
+    document.getElementById("confirm-modal")?.addEventListener("click", (ev) => {
+      if (ev.target.id === "confirm-modal") closeConfirmModal(false);
+    });
+
     // Seal modal buttons
     document.getElementById("seal-keep-btn")?.addEventListener("click", closeSealModal);
-    document.getElementById("seal-peek-btn")?.addEventListener("click", () => {
+    document.getElementById("seal-peek-btn")?.addEventListener("click", async () => {
       const cb = activeSealUnsealCb;
       if (!cb) { closeSealModal(); return; }
-      if (!window.confirm("Break the wax seal early and unlock this note now?")) return;
+      const ok = await confirmAction({
+        title: "Unseal note early?",
+        message: "Break the wax seal now and read this memory before Dec 31, 2027.",
+        confirmLabel: "Unseal now",
+        cancelLabel: "Keep sealed",
+        tone: "seal",
+      });
+      if (!ok) return;
       closeSealModal();
       cb();
     });
@@ -755,6 +813,7 @@
     onTagSynced: () => applyTagFromSettings(),
     isNoteSealed,
     openNoteSealModal,
+    confirmAction,
     shouldSealJar: () => false,
     openSealModal: () => {},
     onBiometricResult: (ok) => {
@@ -779,6 +838,10 @@
       }
     },
     handleBack: () => {
+      if (!document.getElementById("confirm-modal")?.classList.contains("hidden")) {
+        closeConfirmModal(false);
+        return true;
+      }
       if (!document.getElementById("seal-modal")?.classList.contains("hidden")) {
         closeSealModal();
         return true;

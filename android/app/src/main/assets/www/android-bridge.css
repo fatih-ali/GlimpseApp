@@ -4490,3 +4490,412 @@ body.has-bg-pano .grain-overlay {
 .unlock-btn-ghost.hidden {
   display: none;
 }
+
+/* =========================================================================
+   v1.4.0: Elevated Studio theme, Top Toast, Frosted Confirm & Note UI
+   ========================================================================= */
+
+/* 1. Architectural sun-drenched gallery backdrop for default Studio theme */
+body[data-style-mode="tint"] .sunbeam-backdrop {
+  background:
+    radial-gradient(ellipse 85% 58% at 50% 42%, rgba(255, 254, 249, 0.90) 0%, rgba(238, 243, 240, 0.56) 52%, rgba(204, 214, 210, 0.34) 100%),
+    linear-gradient(
+      118deg,
+      rgba(255, 253, 247, 0.92) 0%,
+      rgba(250, 249, 243, 0.80) calc(var(--sun-pos) - 24%),
+      rgba(202, 213, 209, 0.62) calc(var(--sun-pos) - 18%),
+      rgba(202, 213, 209, 0.58) calc(var(--sun-pos) - 6%),
+      rgba(254, 252, 245, 0.88) calc(var(--sun-pos) - 2%),
+      rgba(254, 252, 245, 0.88) calc(var(--sun-pos) + 12%),
+      rgba(196, 208, 204, 0.60) calc(var(--sun-pos) + 16%),
+      rgba(196, 208, 204, 0.48) calc(var(--sun-pos) + 28%),
+      rgba(247, 250, 248, 0.90) calc(var(--sun-pos) + 33%),
+      rgba(235, 241, 238, 0.92) 100%
+    );
+}
+
+/* 2. Move toast cleanly to top-center pill so it NEVER overlaps "+ Add note" */
+.toast {
+  top: max(10px, calc(var(--inset-top) + 8px));
+  bottom: auto;
+  transform: translate(-50%, -18px);
+  padding: 7px 15px;
+  max-width: min(330px, calc(100vw - 32px));
+  border-radius: 999px;
+  background: rgba(28, 32, 34, 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: #f8f9f7;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  box-shadow: 0 10px 24px -10px rgba(18, 22, 24, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+/* Crisp readability over rich panoramic scenery without washing out artwork */
+body.has-bg-pano .brand-eyebrow,
+body.has-bg-pano .brand-title .owner-name-btn,
+body.has-bg-pano .brand-subtitle {
+  text-shadow: 0 1px 10px rgba(255, 255, 255, 0.92), 0 0 18px rgba(255, 255, 255, 0.78);
+}
+
+body.has-bg-pano .brand-subtitle {
+  color: rgba(28, 32, 34, 0.88);
+  font-weight: 500;
+}
+
+.toast.visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* 3. Cohesive frosted in-app confirmation modal (replaces window.confirm) */
+#confirm-modal {
+  z-index: 90;
+}
+
+.confirm-card {
+  width: min(320px, calc(100vw - 36px));
+  background: rgba(250, 251, 249, 0.97);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(32, 35, 37, 0.10);
+  border-radius: 26px;
+  padding: 24px 22px 20px;
+  box-shadow: 0 24px 60px -18px rgba(24, 30, 32, 0.32);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.confirm-icon-wrap {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: rgba(232, 238, 234, 0.85);
+  color: #202325;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+.confirm-icon-wrap.is-seal {
+  background: radial-gradient(circle at 35% 30%, #f5dcd8 0%, #ebd0cc 100%);
+  color: #8f282a;
+}
+
+.confirm-icon-wrap.is-danger {
+  background: #f6e2df;
+  color: #9e322a;
+}
+
+.confirm-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 500;
+  font-size: 21px;
+  line-height: 1.2;
+  color: #202325;
+}
+
+.confirm-body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.48;
+  color: rgba(32, 35, 37, 0.68);
+  max-width: 260px;
+}
+
+.confirm-actions {
+  width: 100%;
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.confirm-btn-ghost,
+.confirm-btn-ok {
+  flex: 1;
+  min-height: 40px;
+  border-radius: 999px;
+  justify-content: center;
+  font-weight: 500;
+}
+
+.confirm-btn-ok.is-seal {
+  background: linear-gradient(180deg, #b8423f 0%, #8f282a 100%);
+  border-color: #7c1f22;
+  color: #fff8f4;
+}
+
+.confirm-btn-ok.is-danger {
+  background: linear-gradient(180deg, #b9443a 0%, #922e26 100%);
+  border-color: #7e251e;
+  color: #fff8f6;
+}
+
+/* 4. Elevated, calm, crisp Note Composer & Reader Stationery UI */
+.composer-modal .note-card,
+.reader-card {
+  border-radius: 26px !important;
+  border: 1px solid rgba(38, 34, 28, 0.10) !important;
+  box-shadow: 0 28px 64px -22px rgba(24, 30, 32, 0.28), 0 4px 16px -6px rgba(24, 30, 32, 0.08) !important;
+  clip-path: none !important;
+  mask-image: none !important;
+  -webkit-mask-image: none !important;
+}
+
+.composer-modal .note-card::before,
+.composer-modal .note-card::after,
+.reader-card::before,
+.reader-card::after {
+  display: none !important;
+}
+
+.composer-modal .note-card {
+  max-width: 356px;
+  width: calc(100vw - 32px);
+  padding: 20px 20px 18px !important;
+  background-color: #fcfbf7 !important;
+  background-image: none !important;
+}
+.composer-modal .note-card[data-tone="blush"], .reader-card[data-tone="blush"] { background-color: #faecec !important; }
+.composer-modal .note-card[data-tone="butter"], .reader-card[data-tone="butter"] { background-color: #fcf6e0 !important; }
+.composer-modal .note-card[data-tone="sage"], .reader-card[data-tone="sage"] { background-color: #ebf5ef !important; }
+.composer-modal .note-card[data-tone="sky"], .reader-card[data-tone="sky"] { background-color: #ebf3fa !important; }
+.composer-modal .note-card[data-tone="lavender"], .reader-card[data-tone="lavender"] { background-color: #f2eef9 !important; }
+.composer-modal .note-card[data-tone="peach"], .reader-card[data-tone="peach"] { background-color: #fcf0e7 !important; }
+
+.composer-modal .note-card .note-tape,
+.composer-modal .note-card .paper-botanical-deco,
+.reader-shell .reader-tape,
+.reader-shell .paper-botanical-deco {
+  opacity: 0.72;
+}
+
+.composer-modal .note-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid rgba(40, 34, 28, 0.09);
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+}
+
+.composer-modal .week-picker-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.composer-modal .week-dropdown-btn,
+.composer-modal .note-date-pill {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(40, 34, 28, 0.12);
+  background: rgba(255, 255, 255, 0.74);
+  font-size: 12px;
+  box-shadow: 0 1px 3px rgba(24, 28, 30, 0.04);
+}
+
+.composer-modal .week-range {
+  font-size: 10.5px;
+  color: rgba(40, 34, 28, 0.50);
+  padding-left: 4px;
+}
+
+.composer-modal .composer-close-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid rgba(40, 34, 28, 0.11);
+  background: rgba(255, 255, 255, 0.76);
+}
+
+.composer-modal .note-title-input {
+  width: 100%;
+  border: none !important;
+  border-bottom: 1px solid rgba(40, 34, 28, 0.08) !important;
+  background: transparent !important;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 18px;
+  font-weight: 500;
+  color: #1f2224;
+  padding: 2px 0 9px;
+  margin-bottom: 10px;
+}
+
+.composer-modal .note-title-input::placeholder {
+  color: rgba(40, 34, 28, 0.36);
+}
+
+.composer-modal .note-textarea {
+  width: 100%;
+  min-height: 112px;
+  max-height: 188px;
+  border: none !important;
+  background: transparent !important;
+  background-image: none !important;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.6;
+  color: #26292a;
+  padding: 2px 0 6px;
+  resize: none;
+}
+
+.composer-modal .note-textarea::placeholder {
+  color: rgba(40, 34, 28, 0.38);
+  font-style: italic;
+}
+
+.composer-modal .mood-seal-row {
+  padding: 8px 0 4px;
+  margin-top: 6px;
+  border-top: 1px solid rgba(40, 34, 28, 0.08);
+}
+
+.composer-modal .mood-seal-row .mood-pill {
+  width: 31px;
+  height: 31px;
+  font-size: 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(40, 34, 28, 0.10);
+  background: rgba(255, 255, 255, 0.68);
+}
+
+.composer-modal .mood-seal-row .mood-pill.active {
+  background: #ffffff;
+  border-color: #202325;
+  box-shadow: 0 3px 10px -4px rgba(24, 28, 30, 0.25);
+  transform: scale(1.06);
+}
+
+.composer-modal .seal-note-pill {
+  height: 31px;
+  padding: 0 12px;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.composer-modal .note-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(40, 34, 28, 0.08);
+}
+
+.composer-modal .note-tools-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.composer-modal #add-photo-btn,
+.composer-modal #add-voice-btn {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(40, 34, 28, 0.12);
+  background: rgba(255, 255, 255, 0.78);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.composer-modal .tone-swatches {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 2px 0;
+}
+
+.composer-modal .tone-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(36, 32, 26, 0.16);
+}
+
+.composer-modal .tone-swatch.active {
+  border-color: #202325;
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 3.5px #202325;
+}
+
+.composer-modal .char-counter {
+  align-self: flex-end;
+  font-size: 10.5px;
+  color: rgba(40, 34, 28, 0.44);
+  margin-top: -6px;
+}
+
+.composer-modal .note-submit-row {
+  margin-top: 10px;
+}
+
+.composer-modal .put-in-jar-btn {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 999px;
+  background: #1f2224;
+  color: #fcfbf8;
+  font-weight: 500;
+  font-size: 13.5px;
+  box-shadow: 0 10px 22px -10px rgba(20, 24, 26, 0.48);
+}
+
+/* Reader Card polish matching Composer */
+.reader-card {
+  padding: 22px 22px 18px !important;
+  background-color: #fcfbf7 !important;
+  background-image: none !important;
+}
+
+.reader-photo-wrap {
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid rgba(40, 34, 28, 0.09);
+  box-shadow: 0 8px 20px -10px rgba(24, 28, 30, 0.24);
+  background: #ffffff;
+  padding: 6px;
+}
+
+.reader-photo-wrap img {
+  border-radius: 11px;
+}
+
+.reader-title {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 500;
+  font-size: 23px;
+  line-height: 1.2;
+  color: #1f2224;
+}
+
+.reader-text {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.65;
+  color: rgba(34, 37, 39, 0.86);
+}
+
+.reader-nav {
+  border-top: 1px solid rgba(40, 34, 28, 0.09);
+  padding-top: 12px;
+}

@@ -2318,7 +2318,16 @@
     const mem = activeReaderList[activeReaderIndex];
     if (!mem) return;
     const label = mem.title ? `"${mem.title}"` : `Week ${mem.week}`;
-    if (!window.confirm(`Remove ${label} from your jar?`)) return;
+    const ok = await (window.GlimpseFeatures?.confirmAction
+      ? window.GlimpseFeatures.confirmAction({
+          title: `Remove ${label}?`,
+          message: "This memory and its attached photo or voice note will be deleted from your jar.",
+          confirmLabel: "Remove",
+          cancelLabel: "Keep note",
+          tone: "danger",
+        })
+      : Promise.resolve(window.confirm(`Remove ${label} from your jar?`)));
+    if (!ok) return;
 
     await deleteMemory(mem.id);
     memories = memories.filter((m) => m.id !== mem.id);
@@ -3002,7 +3011,16 @@
       showToast("Your jar is already empty.");
       return;
     }
-    if (!window.confirm("Remove all memories from your jar? Consider exporting a backup first.")) return;
+    const ok = await (window.GlimpseFeatures?.confirmAction
+      ? window.GlimpseFeatures.confirmAction({
+          title: "Empty entire jar?",
+          message: "All memories, photos, and voice notes will be permanently removed. Export a backup first if you'd like to keep them.",
+          confirmLabel: "Empty jar",
+          cancelLabel: "Cancel",
+          tone: "danger",
+        })
+      : Promise.resolve(window.confirm("Remove all memories from your jar? Consider exporting a backup first.")));
+    if (!ok) return;
     await clearAllMemories();
     memories = [];
     jarScene.syncMemories([]);
@@ -3885,7 +3903,16 @@
     readerSealBtn.addEventListener("click", async () => {
       const mem = activeReaderList[activeReaderIndex];
       if (!mem) return;
-      if (!window.confirm("Lock this memory until Dec 31, 2027? It will stay sealed in your jar until the end of the year.")) return;
+      const ok = await (window.GlimpseFeatures?.confirmAction
+        ? window.GlimpseFeatures.confirmAction({
+            title: "Seal until Dec 31, 2027?",
+            message: "This memory will stay hidden behind a wax seal until the end of 2027.",
+            confirmLabel: "Seal note",
+            cancelLabel: "Not yet",
+            tone: "seal",
+          })
+        : Promise.resolve(window.confirm("Lock this memory until Dec 31, 2027? It will stay sealed in your jar until the end of the year.")));
+      if (!ok) return;
       try {
         const updated = await putMemory({ ...mem, sealed: true, updatedAt: Date.now() });
         const mIdx = memories.findIndex((x) => x.id === updated.id);

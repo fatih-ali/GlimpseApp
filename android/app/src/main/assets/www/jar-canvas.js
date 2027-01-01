@@ -369,7 +369,18 @@
       // Hanging tag label (customizable via Settings) + automatic season props
       this.tagText = "2027 MEMORIES";
       const mNow = new Date().getMonth();
-      this.season = (mNow >= 2 && mNow <= 4) ? "spring" : (mNow >= 5 && mNow <= 7) ? "summer" : (mNow >= 8 && mNow <= 10) ? "autumn" : "winter";
+      this.season = (mNow === 2) ? "spring" : (mNow === 3 || mNow === 4) ? "summer" : (mNow >= 5 && mNow <= 8) ? "rainy" : (mNow === 9 || mNow === 10) ? "autumn" : "winter";
+
+      // Real 3D snow-cap spring-inertia physics (slides, bounces & sheds powder crumbs on rotate/hop/shake!)
+      this.snowOffX = 0; this.snowVelX = 0;
+      this.snowOffZ = 0; this.snowVelZ = 0;
+      this.snowLiftY = 0; this.snowLiftVel = 0;
+      this.snowFlakes = [];
+      // Rainy-season umbrella raindrops & canopy splashes
+      this.rainDrops = [];
+      this.rainSplashes = [];
+      this._ambientMotes = null;
+      this._ambientTheme = "";
 
       // Hanging "2027" tag 3D outside-the-jar pendulum + lift + twist physics
       this.tagAngle = 0.04;
@@ -867,6 +878,8 @@
       const v = resolveBgVariant(id);
       this.bgTheme = v.id;
       this._lastPanoKey = "";
+      this._ambientMotes = null;
+      this._ambientTheme = "";
       if (!v.file) {
         this._panoImg = null;
         this._panoLoaded = false;
@@ -905,6 +918,14 @@
       img.src = reqUrl;
     }
 
+    setSeason(s) {
+      const valid = ["winter", "spring", "summer", "rainy", "autumn"];
+      this.season = valid.includes(s) ? s : "winter";
+      this.snowFlakes = [];
+      this.rainDrops = [];
+      this.rainSplashes = [];
+    }
+
     renderBackgroundPano() {
       if (!this._panoLoaded || !this._panoImg || !this.bgCanvas || !this.bgCtx) return;
       const img = this._panoImg;
@@ -924,15 +945,16 @@
       const g = this.bgCtx;
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      const zoomScale = Math.max(1.0, Math.min(1.42, 1.0 + (this.camZoom - 0.94) * 0.25));
-      const scaledH = Math.max(sh * 1.12, sw * 0.36) * zoomScale;
+      // Crisp cover framing so Ghibli/Shinkai arches, sakura, waves, hills & peaks stay lush even in portrait!
+      const zoomScale = Math.max(1.0, Math.min(1.36, 1.0 + (this.camZoom - 0.94) * 0.22));
+      const scaledH = Math.max(sh * 1.04, sw * 0.34) * zoomScale;
       const aspect = (img.naturalWidth || img.width) / Math.max(1, img.naturalHeight || img.height);
       const scaledW = scaledH * aspect;
 
       // Soft pitch parallax clamped cleanly so zero blank gap ever appears top or bottom!
       const pitchDelta = this.camPitch - CAMERA_PRESETS.front.pitch;
       const maxSlackY = Math.max(0, scaledH - sh);
-      const rawDrawY = -maxSlackY * (0.44 + pitchDelta * 0.42);
+      const rawDrawY = -maxSlackY * (0.48 + pitchDelta * 0.40);
       const drawY = Math.max(-maxSlackY, Math.min(0, rawDrawY));
 
       // Seamless 360° camera-yaw wrap centered on the hero front frame (u = 0.25)
@@ -944,38 +966,38 @@
       if (x0 > 0) x0 -= scaledW;
 
       g.imageSmoothingEnabled = true;
-      g.imageSmoothingQuality = "medium";
+      g.imageSmoothingQuality = "high";
       for (let x = x0; x < sw + 1; x += scaledW) {
         g.drawImage(img, x, drawY, scaledW + 0.6, scaledH);
       }
 
-      // Gentle evening calm tint (preserves airy editorial readability without harsh dark flip)
+      // Gentle evening calm tint (keeps vivid artwork depth while feeling softly dusk-lit)
       if (night) {
-        g.fillStyle = "rgba(38, 48, 76, 0.20)";
+        g.fillStyle = "rgba(24, 34, 62, 0.24)";
         g.fillRect(0, 0, sw, sh);
       }
 
-      // Soft alabaster top veil so header title, subtitle & countdown stay razor crisp over any scene
-      const topVeil = g.createLinearGradient(0, 0, 0, sh * 0.28);
-      topVeil.addColorStop(0.0, "rgba(248, 250, 248, 0.72)");
-      topVeil.addColorStop(0.55, "rgba(248, 250, 248, 0.26)");
-      topVeil.addColorStop(1.0, "rgba(248, 250, 248, 0)");
+      // Lightweight feathered top scrim ONLY behind header text (ZERO milky center washout!)
+      const topVeil = g.createLinearGradient(0, 0, 0, sh * 0.24);
+      topVeil.addColorStop(0.0, "rgba(250, 251, 249, 0.78)");
+      topVeil.addColorStop(0.50, "rgba(250, 251, 249, 0.34)");
+      topVeil.addColorStop(1.0, "rgba(250, 251, 249, 0)");
       g.fillStyle = topVeil;
-      g.fillRect(0, 0, sw, sh * 0.28);
+      g.fillRect(0, 0, sw, sh * 0.24);
 
-      // Subtle calming center halo + gentle bottom mist so jar, shadows & footer stay crisp!
-      const centerVeil = g.createRadialGradient(sw * 0.5, sh * 0.48, Math.min(sw, sh) * 0.14, sw * 0.5, sh * 0.48, Math.max(sw, sh) * 0.72);
-      centerVeil.addColorStop(0.0, "rgba(252, 253, 251, 0.18)");
-      centerVeil.addColorStop(0.65, "rgba(244, 247, 244, 0.04)");
-      centerVeil.addColorStop(1.0, "rgba(42, 48, 52, 0.10)");
-      g.fillStyle = centerVeil;
+      // Subtle atmospheric depth vignette around outer edges only
+      const edgeVig = g.createRadialGradient(sw * 0.5, sh * 0.52, Math.min(sw, sh) * 0.34, sw * 0.5, sh * 0.52, Math.max(sw, sh) * 0.80);
+      edgeVig.addColorStop(0.0, "rgba(255, 255, 255, 0)");
+      edgeVig.addColorStop(1.0, "rgba(22, 28, 34, 0.14)");
+      g.fillStyle = edgeVig;
       g.fillRect(0, 0, sw, sh);
 
-      const botVeil = g.createLinearGradient(0, sh * 0.86, 0, sh);
+      // Subtle feathered bottom veil so footer progress stays clearly readable over lush scenery
+      const botVeil = g.createLinearGradient(0, sh * 0.88, 0, sh);
       botVeil.addColorStop(0.0, "rgba(248, 250, 248, 0)");
-      botVeil.addColorStop(1.0, "rgba(248, 250, 248, 0.52)");
+      botVeil.addColorStop(1.0, "rgba(248, 250, 248, 0.62)");
       g.fillStyle = botVeil;
-      g.fillRect(0, sh * 0.86, sw, sh * 0.14);
+      g.fillRect(0, sh * 0.88, sw, sh * 0.12);
     }
 
     getMouthScreenPoint() {
@@ -1565,6 +1587,92 @@
       const tailTarget = -this.catBodyRock * 2.2 + Math.max(-0.22, Math.min(0.22, yawVel * 0.06)) + this.catHopVel * 0.08;
       this.catTailVel += ((tailTarget - this.catTailAngle) * 42 - this.catTailVel * 5.2) * dt;
       this.catTailAngle = Math.max(-0.34, Math.min(0.34, this.catTailAngle + this.catTailVel * dt));
+
+      // Real 3D snow-cap spring-inertia physics (slides, lifts & sheds flakes on rotate/hop/shake!)
+      if (this.season === "winter" && this.catVisible) {
+        const gravSlideX = Math.sin(0.165 + this.catBodyRock) * 0.028;
+        const inertialX = -yawVel * 0.018 - accelX * 0.00055 - this.catRockVel * 0.022;
+        const inertialZ = Math.abs(yawVel) * 0.006 - this.camPitchVel * 0.012;
+        this.snowVelX += ((gravSlideX + inertialX - this.snowOffX) * 62 - this.snowVelX * 7.8) * dt;
+        this.snowVelZ += ((inertialZ - this.snowOffZ) * 62 - this.snowVelZ * 7.8) * dt;
+        this.snowOffX = Math.max(-0.085, Math.min(0.085, this.snowOffX + this.snowVelX * dt));
+        this.snowOffZ = Math.max(-0.065, Math.min(0.065, this.snowOffZ + this.snowVelZ * dt));
+
+        // Vertical hop bounce / gravity separation when the cat jumps or shakes!
+        if (this.catHopVel > 0.5) {
+          this.snowLiftVel = Math.max(this.snowLiftVel, this.catHopVel * 0.065);
+        }
+        this.snowLiftVel -= 1.85 * dt;
+        this.snowLiftY += this.snowLiftVel * dt;
+        if (this.snowLiftY < 0) {
+          this.snowLiftY = 0;
+          this.snowLiftVel = Math.abs(this.snowLiftVel) > 0.08 ? -this.snowLiftVel * 0.24 : 0;
+        }
+        if (this.snowLiftY > 0.095) { this.snowLiftY = 0.095; this.snowLiftVel *= -0.2; }
+
+        // Shed sparkling tiny snow-powder crumbs during fast rotation, hopping, or shaking
+        const motionEnergy = Math.abs(yawVel) * 0.5 + Math.abs(this.catHopVel) * 0.65 + Math.abs(accelX) * 0.02 + Math.abs(this.catRockVel) * 0.4;
+        if (motionEnergy > 0.65 && this.snowFlakes.length < 22 && Math.random() < Math.min(0.85, motionEnergy * dt * 6.5)) {
+          this.snowFlakes.push({
+            x: this.catPos[0] + (Math.random() - 0.5) * 0.22 + this.snowOffX,
+            y: 1.15 + this.catHopY + this.snowLiftY,
+            z: this.catPos[2] + (Math.random() - 0.5) * 0.16 + this.snowOffZ,
+            vx: (Math.random() - 0.5) * 0.55 - yawVel * 0.08,
+            vy: 0.18 + Math.random() * 0.25,
+            vz: (Math.random() - 0.5) * 0.45,
+            r: 1.3 + Math.random() * 1.5,
+            life: 1.0,
+            phase: Math.random() * Math.PI * 2,
+          });
+        }
+        for (let i = this.snowFlakes.length - 1; i >= 0; i--) {
+          const sf = this.snowFlakes[i];
+          sf.vy -= 1.05 * dt;
+          sf.x += (sf.vx + Math.sin(this.catTime * 4.5 + sf.phase) * 0.14) * dt;
+          sf.y += sf.vy * dt;
+          sf.z += sf.vz * dt;
+          sf.life -= dt * 0.85;
+          if (sf.y <= 0.015 || sf.life <= 0) this.snowFlakes.splice(i, 1);
+        }
+      }
+
+      // Rainy-season falling raindrops & bouncing splashes onto the cat's umbrella canopy!
+      if (this.season === "rainy" && this.catVisible) {
+        if (this.rainDrops.length === 0) {
+          for (let i = 0; i < 20; i++) {
+            this.rainDrops.push({
+              x: (Math.random() - 0.5) * 1.25,
+              y: 0.3 + Math.random() * 2.1,
+              z: (Math.random() - 0.5) * 1.1,
+              spd: 2.2 + Math.random() * 0.9,
+              len: 0.14 + Math.random() * 0.10,
+            });
+          }
+        }
+        for (const rd of this.rainDrops) {
+          rd.y -= rd.spd * dt;
+          rd.x -= 0.26 * dt;
+          const distDome = Math.hypot(rd.x - 0.06, rd.z - (-0.02));
+          const domeY = distDome < 0.56 ? 1.56 - (distDome / 0.56) * (distDome / 0.56) * 0.21 : -1;
+          if (domeY > 0 && rd.y <= domeY && rd.y >= domeY - 0.28) {
+            if (this.rainSplashes.length < 18) {
+              this.rainSplashes.push({ x: rd.x, y: domeY + 0.012, z: rd.z, life: 1.0, maxR: 0.06 + Math.random() * 0.04 });
+            }
+            rd.x = (Math.random() - 0.5) * 1.25 + 0.18;
+            rd.y = 2.0 + Math.random() * 0.7;
+            rd.z = (Math.random() - 0.5) * 1.1;
+          } else if (rd.y <= 0.04) {
+            rd.x = (Math.random() - 0.5) * 1.25 + 0.18;
+            rd.y = 2.0 + Math.random() * 0.7;
+            rd.z = (Math.random() - 0.5) * 1.1;
+          }
+        }
+        for (let i = this.rainSplashes.length - 1; i >= 0; i--) {
+          const sp = this.rainSplashes[i];
+          sp.life -= dt * 2.8;
+          if (sp.life <= 0) this.rainSplashes.splice(i, 1);
+        }
+      }
 
       // Realistic coupled pendulum + outward centrifugal lift + twist physics for the OUTSIDE hanging 2027 tag!
       const sway = Math.sin(performance.now() * 0.00145) * 0.024;
@@ -3199,48 +3307,64 @@
 
         ctx.restore(); // clip inside head hull
 
-        // Cute pillowy snow cap resting right between the cat's ears in Winter (3D head-locked!)
+        // Physically-coupled 3D snow cap molded onto the curved crown (slides/lifts with rotation & hops!)
+        // Drawn as a smooth elliptical snow pillow resting organically BETWEEN the ears!
         if (this.season === "winter") {
-          const capPuffs = [
-            { lx: -0.075, ly: 0.236, lz: 0.015, r: 0.056 },
-            { lx: 0.075, ly: 0.236, lz: 0.015, r: 0.056 },
-            { lx: 0.0, ly: 0.258, lz: 0.008, r: 0.078 },
-          ];
-          // Soft icy contact shadow seated lightly on the velvet crown
-          const shP = this.project(catToWorld(...headLocalToCat(0, 0.228, 0.018)), cam);
-          const shR = Math.max(4, 0.135 * S * cam.focal / Math.max(2, shP.z));
+          const sx = Math.max(-0.085, Math.min(0.085, this.snowOffX || 0));
+          const sz = Math.max(-0.065, Math.min(0.065, this.snowOffZ || 0));
+          const syLift = Math.max(0, Math.min(0.095, this.snowLiftY || 0));
+          const normSq = (sx / hRx) * (sx / hRx) + (sz / hRz) * (sz / hRz);
+          const crownY = hRy * Math.sqrt(Math.max(0.55, 1 - Math.min(0.45, normSq))) + syLift;
+
+          // Subtle contact shadow projected onto the actual rounded skull below (fades when lifting!)
+          const shAlpha = Math.max(0.06, 0.28 * (1 - syLift * 7.5));
+          const shP = this.project(catToWorld(...headLocalToCat(sx, crownY - syLift - 0.014, sz)), cam);
+          const shRad = Math.max(4, 0.132 * S * cam.focal / Math.max(2, shP.z));
           ctx.save();
-          ctx.fillStyle = "rgba(8, 12, 18, 0.28)";
+          ctx.fillStyle = `rgba(12, 18, 28, ${shAlpha.toFixed(3)})`;
           ctx.beginPath();
-          ctx.ellipse(shP.x, shP.y + 1.5, shR, shR * 0.34, 0, 0, Math.PI * 2);
+          ctx.ellipse(shP.x, shP.y + 1.4, shRad, shRad * 0.34, headTilt * 0.45, 0, Math.PI * 2);
           ctx.fill();
-          // Outer soft contour puffs then bright snow-white top highlight
-          const projPuffs = capPuffs.map((pf) => {
-            const p = this.project(catToWorld(...headLocalToCat(pf.lx, pf.ly, pf.lz)), cam);
-            const pr = Math.max(3.2, pf.r * S * 1.02 * cam.focal / Math.max(2, p.z));
-            return { x: p.x, y: p.y, r: pr };
-          });
-          ctx.fillStyle = cv.id === "white" ? "rgba(96, 134, 162, 0.56)" : "rgba(74, 102, 122, 0.42)";
-          for (const pf of projPuffs) {
-            ctx.beginPath();
-            ctx.ellipse(pf.x, pf.y, pf.r * 1.12 + 0.9, pf.r * 0.72 + 0.9, 0, 0, Math.PI * 2);
-            ctx.fill();
+
+          // True 3D sculpted snow dome sampled over the skull sphere (rotates accurately from ALL 360° angles!)
+          const domePts = [];
+          const dRx = 0.118, dRz = 0.102, dH = 0.066;
+          for (const lat of [-0.15, 0.18, 0.50, 0.80]) {
+            const cl = Math.cos(lat * Math.PI * 0.5);
+            const yOff = Math.sin(Math.max(0, lat) * Math.PI * 0.5) * dH;
+            for (let i = 0; i < 14; i++) {
+              const a = (i / 14) * Math.PI * 2;
+              const lx = sx + Math.cos(a) * dRx * cl;
+              const lz = sz + Math.sin(a) * dRz * cl;
+              const surfY = hRy * Math.sqrt(Math.max(0.45, 1 - Math.min(0.55, (lx / hRx) ** 2 + (lz / hRz) ** 2)));
+              domePts.push(this.project(catToWorld(...headLocalToCat(lx, surfY + syLift + yOff - 0.008, lz)), cam));
+            }
           }
-          for (const pf of projPuffs) {
-            const sg = ctx.createRadialGradient(pf.x - pf.r * 0.25, pf.y - pf.r * 0.28, pf.r * 0.08, pf.x, pf.y + pf.r * 0.12, pf.r * 1.18);
-            sg.addColorStop(0.0, "#ffffff");
-            sg.addColorStop(0.62, "#f0f7fb");
-            sg.addColorStop(1.0, "#c8dce8");
-            ctx.fillStyle = sg;
-            ctx.beginPath();
-            ctx.ellipse(pf.x, pf.y, pf.r * 1.12, pf.r * 0.72, 0, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          // Tiny sparkle glint on top puff
-          const topP = projPuffs[2];
-          ctx.fillStyle = "rgba(255, 255, 255, 0.95)";
+          domePts.push(this.project(catToWorld(...headLocalToCat(sx, crownY + dH * 1.05, sz)), cam));
+          const snowHull = convexHull2D(domePts);
+          const sB = this.getBounds(snowHull);
+          const sCx = (sB.minX + sB.maxX) * 0.5, sCy = (sB.minY + sB.maxY) * 0.5;
+          const sR = Math.max(6, Math.max(sB.w, sB.h) * 0.56);
+
+          traceSmoothClosed(snowHull);
+          const sg = ctx.createRadialGradient(
+            sCx + sun2x * sR * 0.25, sCy - sR * 0.32, sR * 0.06,
+            sCx, sCy + sR * 0.14, sR * 1.15
+          );
+          sg.addColorStop(0.0, "#ffffff");
+          sg.addColorStop(0.58, "#f0f7fb");
+          sg.addColorStop(0.86, "#d2e2ec");
+          sg.addColorStop(1.0, "#b8cedc");
+          ctx.fillStyle = sg;
+          ctx.fill();
+          ctx.strokeStyle = cv.id === "white" ? "rgba(96, 134, 162, 0.52)" : "rgba(74, 102, 122, 0.36)";
+          ctx.lineWidth = 1.0;
+          ctx.stroke();
+
+          // Tiny crisp sunlit frost glint
+          ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
           ctx.beginPath();
-          ctx.ellipse(topP.x - topP.r * 0.26, topP.y - topP.r * 0.26, topP.r * 0.28, topP.r * 0.14, -0.3, 0, Math.PI * 2);
+          ctx.ellipse(sCx + sun2x * sR * 0.18 - sR * 0.18, sCy - sR * 0.22, sR * 0.22, sR * 0.10, -0.35, 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
         }
@@ -3248,9 +3372,166 @@
 
       addPart([0, 0.77, 0.03], draw3DHead);
 
+      // Cute 3D rainy-season scalloped umbrella held beside the cat + falling raindrops & canopy splashes!
+      if (this.season === "rainy") {
+        const umbCenter = [0.06, 1.38, -0.02];
+        const umbR = 0.56;
+        const umbH = 0.22;
+        const tiltX = -0.06 + Math.sin(this.catTime * 1.2) * 0.025;
+        const tiltZ = -0.08 + Math.cos(this.catTime * 0.9) * 0.02;
+        const umbPt = (lx, ly, lz) => {
+          const rx = lx * Math.cos(tiltZ) - ly * Math.sin(tiltZ);
+          const ry0 = lx * Math.sin(tiltZ) + ly * Math.cos(tiltZ);
+          const ry = ry0 * Math.cos(tiltX) - lz * Math.sin(tiltX);
+          const rz = ry0 * Math.sin(tiltX) + lz * Math.cos(tiltX);
+          return catToWorld(umbCenter[0] + rx, umbCenter[1] + ry, umbCenter[2] + rz);
+        };
+
+        // Wooden shaft + J-hook handle held neatly in front of the cat's paw
+        addPart([-0.08, 0.55, 0.14], () => {
+          const pBot = this.project(catToWorld(-0.10, 0.10, 0.16), cam);
+          const pGrip = this.project(catToWorld(-0.10, 0.22, 0.16), cam);
+          const pHook = this.project(catToWorld(-0.16, 0.08, 0.19), cam);
+          const pTop = this.project(umbPt(0, umbH + 0.02, 0), cam);
+          ctx.save();
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          ctx.strokeStyle = "#3a291f";
+          ctx.lineWidth = Math.max(2.6, 0.028 * S * cam.focal / Math.max(2.2, pGrip.z));
+          ctx.beginPath(); ctx.moveTo(pBot.x, pBot.y); ctx.lineTo(pTop.x, pTop.y); ctx.stroke();
+          // Curved J-handle hook
+          ctx.strokeStyle = "#6e4c36";
+          ctx.lineWidth = Math.max(3.2, 0.036 * S * cam.focal / Math.max(2.2, pGrip.z));
+          ctx.beginPath();
+          ctx.moveTo(pGrip.x, pGrip.y);
+          ctx.lineTo(pBot.x, pBot.y);
+          ctx.quadraticCurveTo(pBot.x - 4, pHook.y + 4, pHook.x, pHook.y);
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        // 8-panel 3D scalloped dome canopy + brass finial + bouncing water droplet ripples!
+        addPart([0.06, 1.50, -0.02], () => {
+          const panels = 8;
+          const apex = umbPt(0, umbH, 0);
+          const apexS = this.project(apex, cam);
+          const faces = [];
+          for (let i = 0; i < panels; i++) {
+            const a0 = (i / panels) * Math.PI * 2;
+            const a1 = ((i + 1) / panels) * Math.PI * 2;
+            const am = (a0 + a1) * 0.5;
+            const rMid = umbR * 0.58;
+            const p0 = umbPt(Math.cos(a0) * umbR, -0.02, Math.sin(a0) * umbR);
+            const pm = umbPt(Math.cos(am) * (umbR * 0.96), 0.03, Math.sin(am) * (umbR * 0.96));
+            const p1 = umbPt(Math.cos(a1) * umbR, -0.02, Math.sin(a1) * umbR);
+            const m0 = umbPt(Math.cos(a0) * rMid, umbH * 0.56, Math.sin(a0) * rMid);
+            const m1 = umbPt(Math.cos(a1) * rMid, umbH * 0.56, Math.sin(a1) * rMid);
+            const fc = [(apex[0] + p0[0] + p1[0]) / 3, (apex[1] + p0[1] + p1[1]) / 3, (apex[2] + p0[2] + p1[2]) / 3];
+            faces.push({
+              i,
+              z: this.project(fc, cam).z,
+              pts: [apexS, this.project(m0, cam), this.project(p0, cam), this.project(pm, cam), this.project(p1, cam), this.project(m1, cam)],
+              isAlt: i % 2 === 0,
+            });
+          }
+          // Soft canopy interior dark rim so underside reads 3D when seen from low front view
+          const rimPts = [];
+          for (let i = 0; i < 24; i++) {
+            const a = (i / 24) * Math.PI * 2;
+            rimPts.push(this.project(umbPt(Math.cos(a) * umbR, -0.02, Math.sin(a) * umbR), cam));
+          }
+          this.drawPoly(ctx, rimPts, "rgba(44, 60, 62, 0.72)", null);
+
+          faces.sort((a, b) => b.z - a.z);
+          for (const f of faces) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(f.pts[0].x, f.pts[0].y);
+            ctx.quadraticCurveTo(f.pts[1].x, f.pts[1].y, f.pts[2].x, f.pts[2].y);
+            ctx.quadraticCurveTo(f.pts[3].x, f.pts[3].y, f.pts[4].x, f.pts[4].y);
+            ctx.quadraticCurveTo(f.pts[5].x, f.pts[5].y, f.pts[0].x, f.pts[0].y);
+            ctx.closePath();
+            const g = ctx.createLinearGradient(f.pts[0].x, f.pts[0].y, f.pts[3].x, f.pts[3].y);
+            if (f.isAlt) {
+              g.addColorStop(0.0, "#a8c6c0");
+              g.addColorStop(0.58, "#7e9f99");
+              g.addColorStop(1.0, "#62827c");
+            } else {
+              g.addColorStop(0.0, "#eef4f2");
+              g.addColorStop(0.62, "#d8e4e0");
+              g.addColorStop(1.0, "#b9cac4");
+            }
+            ctx.fillStyle = g;
+            ctx.fill();
+            ctx.strokeStyle = PAL.ink;
+            ctx.lineWidth = 1.25;
+            ctx.lineJoin = "round";
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Brass finial tip on peak of umbrella
+          const tipTop = this.project(umbPt(0, umbH + 0.085, 0), cam);
+          ctx.save();
+          ctx.strokeStyle = "#262a2c";
+          ctx.lineWidth = 2.6;
+          ctx.lineCap = "round";
+          ctx.beginPath(); ctx.moveTo(apexS.x, apexS.y); ctx.lineTo(tipTop.x, tipTop.y); ctx.stroke();
+          ctx.fillStyle = "#d9b977";
+          ctx.strokeStyle = "#4d3c1c";
+          ctx.lineWidth = 0.9;
+          ctx.beginPath(); ctx.arc(tipTop.x, tipTop.y, 2.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+          // Concentric droplet splash rings & tiny bouncing beads right on the canopy dome!
+          for (const sp of this.rainSplashes) {
+            const pS = this.project(catToWorld(sp.x, sp.y, sp.z), cam);
+            const rPx = Math.max(2, sp.maxR * (1 - sp.life * 0.65) * S * cam.focal / Math.max(2.2, pS.z));
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, sp.life * 0.85);
+            ctx.strokeStyle = "#eaf6ff";
+            ctx.lineWidth = 1.25;
+            ctx.beginPath(); ctx.ellipse(pS.x, pS.y, rPx * 1.15, rPx * 0.45, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath(); ctx.arc(pS.x, pS.y - sp.life * 4.5, 1.35, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+          }
+          ctx.restore();
+        });
+      }
+
       // Sort back-to-front by camera depth so orbiting works seamlessly from every angle
       parts.sort((a, b) => b.z - a.z);
       for (const p of parts) p.fn();
+
+      // Shedding loose snow-powder crumbs during fast rotation, hops, or shaking (Winter)
+      if (this.season === "winter" && this.snowFlakes.length > 0) {
+        ctx.save();
+        for (const sf of this.snowFlakes) {
+          const pS = this.project([sf.x, sf.y, sf.z], cam);
+          ctx.globalAlpha = Math.max(0, Math.min(0.92, sf.life));
+          ctx.fillStyle = "#ffffff";
+          ctx.strokeStyle = "rgba(110, 148, 174, 0.35)";
+          ctx.lineWidth = 0.6;
+          ctx.beginPath(); ctx.arc(pS.x, pS.y, sf.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Falling gentle raindrops around the rainy-season umbrella
+      if (this.season === "rainy" && this.rainDrops.length > 0) {
+        ctx.save();
+        ctx.lineCap = "round";
+        for (const rd of this.rainDrops) {
+          const p0 = this.project(catToWorld(rd.x, rd.y, rd.z), cam);
+          const p1 = this.project(catToWorld(rd.x + 0.025, rd.y + rd.len, rd.z), cam);
+          ctx.strokeStyle = "rgba(130, 174, 212, 0.58)";
+          ctx.lineWidth = 1.3;
+          ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+          ctx.fillStyle = "rgba(255, 255, 255, 0.62)";
+          ctx.beginPath(); ctx.arc(p0.x, p0.y, 1.0, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
 
       // 5. Minimal soft glowing motes (unoutlined, subtle) when petted
       const anchorS = this.project(catToWorld(...headLocalToCat(0, 0.24, 0.02)), cam);
@@ -4562,6 +4843,20 @@
         }
         ctx.fillStyle = "#f2b83e";
         ctx.beginPath(); ctx.arc(0, 0, 3.0, 0, Math.PI * 2); ctx.fill();
+      } else if (season === "rainy") {
+        // Two tiny glistening rain puddles with gentle animated concentric ripples on the tray!
+        for (const [x, z, rx, ph] of [[-1.54, -0.82, 0.14, 0], [1.42, 0.96, 0.12, 1.7]]) {
+          const p = sPt(x, 0.022, z);
+          const pr = Math.max(8, rx * cam.focal / Math.max(2.2, p.z));
+          ctx.fillStyle = "rgba(154, 192, 214, 0.34)";
+          ctx.beginPath(); ctx.ellipse(p.x, p.y, pr * 1.25, pr * 0.58, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "rgba(232, 246, 255, 0.66)";
+          ctx.lineWidth = 0.9;
+          const rPhase = ((this.catTime * 0.72 + ph) % 1);
+          ctx.globalAlpha = Math.max(0, 1 - rPhase);
+          ctx.beginPath(); ctx.ellipse(p.x, p.y, pr * rPhase * 1.05, pr * rPhase * 0.48, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
       } else if (season === "autumn") {
         // Two warm terracotta & amber autumn leaves on tray
         for (const [x, z, rot, fill] of [[-1.54, -0.92, -0.5, "#cc6b3d"], [1.46, 1.02, 0.8, "#d9923b"]]) {
@@ -4650,6 +4945,44 @@
       this.drawBursts(ctx, cam);
 
       for (const p of props.filter((x) => x.z <= jarZ).sort((a, b) => b.z - a.z)) p.fn();
+      this.drawThemeAtmosphere(ctx);
+    }
+
+    drawThemeAtmosphere(ctx) {
+      const theme = this.bgTheme || "studio";
+      if (theme === "studio" || theme === "coastal") return;
+      if (this._ambientTheme !== theme || !this._ambientMotes) {
+        this._ambientTheme = theme;
+        this._ambientMotes = Array.from({ length: 12 }, (_, i) => ({
+          x: Math.random(),
+          y: Math.random(),
+          s: 0.5 + Math.random() * 1.1,
+          v: 0.012 + Math.random() * 0.018,
+          p: i * 1.7 + Math.random() * 3,
+        }));
+      }
+      const t = this.catTime || 0;
+      ctx.save();
+      for (const m of this._ambientMotes) {
+        const px = ((m.x + Math.sin(t * 0.35 + m.p) * 0.04 + (theme === "blossom" ? t * 0.008 : 0)) % 1 + 1) % 1 * this.W;
+        const py = ((m.y + (theme === "greenhouse" || theme === "meadow" ? -t * m.v * 0.35 : t * m.v)) % 1 + 1) % 1 * this.H;
+        const alpha = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(t * 1.6 + m.p));
+        if (theme === "blossom") {
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(t * 0.8 + m.p);
+          ctx.fillStyle = `rgba(255, 204, 218, ${alpha.toFixed(2)})`;
+          ctx.beginPath(); ctx.ellipse(0, 0, 3.6 * m.s, 1.8 * m.s, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        } else if (theme === "alpine") {
+          ctx.fillStyle = `rgba(255, 255, 255, ${(alpha * 0.95).toFixed(2)})`;
+          ctx.beginPath(); ctx.arc(px, py, 1.7 * m.s, 0, Math.PI * 2); ctx.fill();
+        } else {
+          ctx.fillStyle = `rgba(255, 240, 186, ${(alpha * 0.85).toFixed(2)})`;
+          ctx.beginPath(); ctx.arc(px, py, 1.8 * m.s, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      ctx.restore();
     }
 
     start() {
