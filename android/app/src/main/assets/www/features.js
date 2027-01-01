@@ -27,11 +27,18 @@
   let editPendingAudioDur = 0;
 
   let activeRecorder = null;
+  let nativeRecording = false;
   let recStream = null;
   let recChunks = [];
   let recTarget = null; // "composer" | "edit"
   let recStartedAt = 0;
   let recTimer = null;
+
+  const hasNativeRec = () => Boolean(
+    window.AndroidBridge &&
+    typeof window.AndroidBridge.hasNativeVoiceRecorder === "function" &&
+    window.AndroidBridge.hasNativeVoiceRecorder()
+  );
 
   let activeAudio = null;
   let activePlayBtn = null;
@@ -138,7 +145,7 @@
     const durEl = document.getElementById(isEdit ? "edit-voice-dur" : "voice-preview-dur");
     const url = isEdit ? editPendingAudioUrl : composerAudioUrl;
     const dur = isEdit ? editPendingAudioDur : composerAudioDur;
-    const recordingHere = activeRecorder && recTarget === target;
+    const recordingHere = (activeRecorder || nativeRecording) && recTarget === target;
 
     if (btn && label) {
       btn.classList.toggle("recording", Boolean(recordingHere));
@@ -155,16 +162,77 @@
     }
   }
 
+  function finishNativeRecording() {
+    if (!nativeRecording) return;
+    if (recTimer) { clearInterval(recTimer); recTimer = null; }
+    const target = recTarget || "composer";
+    nativeRecording = false;
+    try {
+      const res = JSON.parse(window.AndroidBridge.stopNativeVoiceRecord() || "{}");
+      if (res.url) {
+        if (target === "edit") {
+          editPendingAudioUrl = res.url;
+          editPendingAudioDur = Number(res.duration) || 1;
+        } else {
+          composerAudioUrl = res.url;
+          composerAudioDur = Number(res.duration) || 1;
+        }
+        toast(`Voice note saved (${fmtSec(res.duration || 1)})`);
+      } else if (res.error === "too_short") {
+        toast("Recording was too short — hold a bit longer.");
+      } else {
+        toast("Couldn't save voice note. Try again.");
+      }
+    } catch {
+      toast("Couldn't save voice note. Try again.");
+    }
+    syncVoiceUI(target);
+  }
+
+  function beginNativeRecTimer(target) {
+    nativeRecording = true;
+    recTarget = target;
+    recStartedAt = Date.now();
+    window.AndroidBridge?.hapticLight?.();
+    syncVoiceUI(target);
+    if (recTimer) clearInterval(recTimer);
+    recTimer = setInterval(() => {
+      const elapsed = (Date.now() - recStartedAt) / 1000;
+      syncVoiceUI(target);
+      if (elapsed >= MAX_VOICE_SEC) finishNativeRecording();
+    }, 250);
+  }
+
   function stopRecording() {
     if (recTimer) { clearInterval(recTimer); recTimer = null; }
+    if (nativeRecording) {
+      finishNativeRecording();
+      return;
+    }
     if (activeRecorder && activeRecorder.state !== "inactive") {
       try { activeRecorder.stop(); } catch {}
     }
   }
 
   async function toggleRecording(target) {
+    if (nativeRecording) {
+      finishNativeRecording();
+      return;
+    }
     if (activeRecorder && activeRecorder.state !== "inactive") {
       stopRecording();
+      return;
+    }
+    if (hasNativeRec()) {
+      stopActivePlayback();
+      recTarget = target;
+      const status = window.AndroidBridge.startNativeVoiceRecord(target);
+      if (status === "started") {
+        beginNativeRecTimer(target);
+      } else if (status === "error") {
+        toast("Couldn't start microphone. Check if another app is using it.");
+      }
+      // If "pending", onNativeRecordResult callback starts timer once user grants permission!
       return;
     }
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
@@ -221,11 +289,16 @@
         syncVoiceUI(target);
         if (elapsed >= MAX_VOICE_SEC) stopRecording();
       }, 250);
-    } catch {
+    } catch (err) {
       recStream?.getTracks()?.forEach((t) => t.stop());
       recStream = null;
       activeRecorder = null;
-      toast("Microphone access is needed to record a voice note.");
+      const name = err?.name || "";
+      if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+        toast("Microphone access is needed to record a voice note.");
+      } else {
+        toast(`Voice recorder unavailable (${name || "error"}).`);
+      }
       syncVoiceUI(target);
     }
   }
@@ -668,6 +741,10 @@
     openSealModal,
     onBiometricResult: (ok) => {
       if (ok && isLocked) closePinOverlay();
+    },
+    onNativeRecordResult: (target, ok) => {
+      if (ok) beginNativeRecTimer(target === "edit" ? "edit" : "composer");
+      else toast("Couldn't start microphone. Try again.");
     },
     onReminderPermDenied: () => {
       saveCfg({ reminderEnabled: false });

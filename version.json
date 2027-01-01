@@ -1,9 +1,9 @@
 {
-  "versionCode": 3,
-  "versionName": "1.1.0",
+  "versionCode": 4,
+  "versionName": "1.1.1",
   "releasedAt": "2027-01-01",
-  "notes": "Weekly gentle reminders, Year Locked mode, mood stamps, 15s voice notes, custom hanging tag text, PIN/fingerprint lock & cozy winter seasonal props!",
-  "androidApkUrl": "https://github.com/fatih-ali/GlimpseApp/releases/download/v1.1.0/Glimpse-2027.apk",
-  "iosIpaUrl": "https://github.com/fatih-ali/GlimpseApp/releases/download/v1.1.0/Glimpse-iOS-unsigned.ipa",
+  "notes": "Fixed Android voice note recording by switching to native MediaRecorder (fast AAC .m4a, zero WebView permission bugs).",
+  "androidApkUrl": "https://github.com/fatih-ali/GlimpseApp/releases/download/v1.1.1/Glimpse-2027.apk",
+  "iosIpaUrl": "https://github.com/fatih-ali/GlimpseApp/releases/download/v1.1.1/Glimpse-iOS-unsigned.ipa",
   "releaseUrl": "https://github.com/fatih-ali/GlimpseApp/releases/latest"
 }

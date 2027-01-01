@@ -12,6 +12,7 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
+import android.media.MediaRecorder
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -40,6 +41,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import org.json.JSONObject
+import java.io.File
 import java.io.IOException
 
 class MainActivity : Activity() {
@@ -52,6 +54,10 @@ class MainActivity : Activity() {
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var pendingBackupJson: String? = null
     private var pendingAudioRequest: PermissionRequest? = null
+    private var pendingVoiceTarget: String? = null
+    private var voiceRecorder: MediaRecorder? = null
+    private var voiceOutputFile: File? = null
+    private var voiceStartedAtMs = 0L
     private var pendingReminderArgs: IntArray? = null
     private var pausedAtMs = 0L
     private var printWebView: WebView? = null
@@ -465,6 +471,20 @@ class MainActivity : Activity() {
                     notifyBackupResult(false, "Microphone permission is needed for voice notes.")
                 }
             }
+            val vt = pendingVoiceTarget
+            pendingVoiceTarget = null
+            if (vt != null) {
+                if (granted) {
+                    val ok = beginNativeVoiceRecordInternal()
+                    val safeT = if (vt == "edit") "edit" else "composer"
+                    webView.evaluateJavascript(
+                        "window.GlimpseFeatures && window.GlimpseFeatures.onNativeRecordResult('$safeT', $ok);",
+                        null
+                    )
+                } else {
+                    notifyBackupResult(false, "Microphone permission is needed for voice notes.")
+                }
+            }
         } else if (requestCode == REQ_POST_NOTIF) {
             val args = pendingReminderArgs
             pendingReminderArgs = null
@@ -486,6 +506,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        cancelNativeVoiceRecordInternal()
         filePathCallback?.onReceiveValue(null)
         filePathCallback = null
         shakeDetector.stop()
@@ -521,6 +542,76 @@ class MainActivity : Activity() {
         } catch (_: SecurityException) {
             // Device policy blocked vibration
         }
+    }
+
+    private fun beginNativeVoiceRecordInternal(): Boolean {
+        cancelNativeVoiceRecordInternal()
+        return try {
+            val dir = File(filesDir, MemoryStore.MEDIA_DIR_NAME).apply { mkdirs() }
+            val out = File(dir, "voice-${System.currentTimeMillis()}.m4a")
+            val rec = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                MediaRecorder(this)
+            } else {
+                @Suppress("DEPRECATION")
+                MediaRecorder()
+            }
+            rec.apply {
+                setAudioSource(MediaRecorder.AudioSource.MIC)
+                setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+                setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                setAudioChannels(1)
+                setAudioSamplingRate(22050)
+                setAudioEncodingBitRate(32000)
+                setMaxDuration(15_500)
+                setOutputFile(out.absolutePath)
+                prepare()
+                start()
+            }
+            voiceRecorder = rec
+            voiceOutputFile = out
+            voiceStartedAtMs = System.currentTimeMillis()
+            true
+        } catch (_: Exception) {
+            cancelNativeVoiceRecordInternal()
+            false
+        }
+    }
+
+    private fun stopNativeVoiceRecordInternal(): String {
+        val rec = voiceRecorder ?: return JSONObject().put("error", "not_recording").toString()
+        val out = voiceOutputFile
+        val elapsedSec = ((System.currentTimeMillis() - voiceStartedAtMs) / 1000L).toInt().coerceIn(1, 15)
+        voiceRecorder = null
+        voiceOutputFile = null
+        return try {
+            rec.stop()
+            rec.release()
+            if (out != null && out.exists() && out.length() > 300L) {
+                JSONObject()
+                    .put("url", "${MemoryStore.MEDIA_URL_PREFIX}${out.name}")
+                    .put("duration", elapsedSec)
+                    .toString()
+            } else {
+                try { out?.delete() } catch (_: Exception) {}
+                JSONObject().put("error", "too_short").toString()
+            }
+        } catch (_: Exception) {
+            try { rec.release() } catch (_: Exception) {}
+            try { out?.delete() } catch (_: Exception) {}
+            JSONObject().put("error", "stop_failed").toString()
+        }
+    }
+
+    private fun cancelNativeVoiceRecordInternal() {
+        val rec = voiceRecorder
+        val out = voiceOutputFile
+        voiceRecorder = null
+        voiceOutputFile = null
+        if (rec != null) {
+            try { rec.stop() } catch (_: Exception) {}
+            try { rec.release() } catch (_: Exception) {}
+        }
+        try { out?.delete() } catch (_: Exception) {}
     }
 
     inner class JarBridge {
@@ -711,6 +802,32 @@ class MainActivity : Activity() {
             if (now - lastTickHapticMs < 150L) return
             lastTickHapticMs = now
             pulseVibration(9L, 70)
+        }
+
+        @JavascriptInterface
+        fun hasNativeVoiceRecorder(): Boolean = true
+
+        @JavascriptInterface
+        fun startNativeVoiceRecord(target: String): String {
+            val safeTarget = if (target == "edit") "edit" else "composer"
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+                checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
+            ) {
+                pendingVoiceTarget = safeTarget
+                runOnUiThread {
+                    requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_RECORD_AUDIO)
+                }
+                return "pending"
+            }
+            return if (beginNativeVoiceRecordInternal()) "started" else "error"
+        }
+
+        @JavascriptInterface
+        fun stopNativeVoiceRecord(): String = stopNativeVoiceRecordInternal()
+
+        @JavascriptInterface
+        fun cancelNativeVoiceRecord() {
+            cancelNativeVoiceRecordInternal()
         }
 
         @JavascriptInterface
