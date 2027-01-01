@@ -8,10 +8,13 @@
   <link rel="stylesheet" href="fonts/fonts.css" />
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="android-bridge.css" />
+  <link rel="stylesheet" href="ios-bridge.css" />
 </head>
 <body data-style-mode="tint">
-  <!-- Architectural diagonal sunlight & shadow backdrop (inspired by reference video) -->
+  <!-- Architectural diagonal sunlight & shadow backdrop (default Studio world) -->
   <div class="sunbeam-backdrop" id="sunbeam-backdrop" aria-hidden="true"></div>
+  <!-- Full-bleed 360° progressive panoramic backdrop synced to camera orbit -->
+  <canvas id="bg-pano-canvas" class="bg-pano-canvas" aria-hidden="true"></canvas>
   <!-- Subtle archival paper grain -->
   <div class="grain-overlay" aria-hidden="true"></div>
 
@@ -607,6 +610,22 @@
       <div class="settings-divider"></div>
 
       <div class="settings-group">
+        <div class="settings-group-head">
+          <span class="settings-label">Scene</span>
+          <span class="picker-progress-chip" id="bg-unlock-progress">1 / 6</span>
+        </div>
+        <div class="scene-picker-strip" id="bg-picker-grid" role="radiogroup" aria-label="Choose background scene"></div>
+
+        <div class="settings-group-head settings-sub-head">
+          <span class="settings-label">Companion</span>
+          <span class="picker-progress-chip" id="cat-unlock-progress">0 / 6</span>
+        </div>
+        <div class="cat-picker-strip" id="cat-picker-grid" role="radiogroup" aria-label="Choose cat companion"></div>
+      </div>
+
+      <div class="settings-divider"></div>
+
+      <div class="settings-group">
         <span class="settings-label">Preferences</span>
         <div class="settings-toggle-list">
           <label class="settings-toggle-row">
@@ -864,6 +883,23 @@
     </div>
   </div>
 
+  <!-- Progressive Unlock Celebration Modal (cats & 360° scenic wallpapers) -->
+  <div class="modal-backdrop hidden" id="unlock-modal" role="dialog" aria-modal="true" aria-labelledby="unlock-modal-title">
+    <div class="unlock-card">
+      <div class="unlock-stage">
+        <div class="unlock-glow" aria-hidden="true"></div>
+        <div class="unlock-media" id="unlock-media"></div>
+      </div>
+      <span class="unlock-eyebrow" id="unlock-modal-eyebrow">New unlock</span>
+      <h2 class="unlock-title" id="unlock-modal-title">Unlocked!</h2>
+      <p class="unlock-body" id="unlock-modal-body"></p>
+      <div class="unlock-actions">
+        <button type="button" id="unlock-later-btn" class="editorial-btn unlock-btn-ghost">Keep current</button>
+        <button type="button" id="unlock-apply-btn" class="editorial-btn editorial-btn-dark unlock-btn-primary">Use now</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast feedback -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
@@ -873,5 +909,6 @@
   <script src="features.js"></script>
   <script src="app.js"></script>
   <script src="android-bridge.js"></script>
+  <script src="ios-bridge.js"></script>
 </body>
 </html>

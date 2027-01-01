@@ -146,6 +146,8 @@ function loadSettings() {
     pinHash: typeof local.pinHash === "string" ? local.pinHash : "",
     pinSalt: typeof local.pinSalt === "string" ? local.pinSalt : "",
     biometricEnabled: Boolean(local.biometricEnabled),
+    bgTheme: typeof local.bgTheme === "string" && local.bgTheme.trim() ? local.bgTheme.trim() : "studio",
+    catType: typeof local.catType === "string" && local.catType.trim() ? local.catType.trim() : "black",
   };
 }
 

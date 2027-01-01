@@ -1,9 +1,9 @@
 {
-  "versionCode": 6,
-  "versionName": "1.2.0",
+  "versionCode": 7,
+  "versionName": "1.3.0",
   "releasedAt": "2027-01-01",
-  "notes": "Even 6-point winter snowflakes, cute snow cap on the cat's head, silky 360° knit scarf, per-note wax seal lock until Dec 31, and a sleeker, tighter Note Composer!",
-  "androidApkUrl": "https://github.com/fatih-ali/GlimpseApp/releases/download/v1.2.0/Glimpse-2027.apk",
-  "iosIpaUrl": "https://github.com/fatih-ali/GlimpseApp/releases/download/v1.2.0/Glimpse-iOS-unsigned.ipa",
+  "notes": "Progressive 360° panoramic scenes, 6 unlockable cat companions (starting with your very first note!), and sleek thin folded cards inside the jar.",
+  "androidApkUrl": "https://github.com/fatih-ali/GlimpseApp/releases/download/v1.3.0/Glimpse-2027.apk",
+  "iosIpaUrl": "https://github.com/fatih-ali/GlimpseApp/releases/download/v1.3.0/Glimpse-iOS-unsigned.ipa",
   "releaseUrl": "https://github.com/fatih-ali/GlimpseApp/releases/latest"
 }

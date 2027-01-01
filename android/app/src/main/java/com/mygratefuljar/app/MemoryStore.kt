@@ -323,6 +323,8 @@ class MemoryStore(private val context: Context) :
         prefs.getString("pinHash", null)?.let { obj.put("pinHash", it) }
         prefs.getString("pinSalt", null)?.let { obj.put("pinSalt", it) }
         if (prefs.contains("biometricEnabled")) obj.put("biometricEnabled", prefs.getBoolean("biometricEnabled", false))
+        prefs.getString("bgTheme", null)?.takeIf { it.isNotBlank() }?.let { obj.put("bgTheme", it) }
+        prefs.getString("catType", null)?.takeIf { it.isNotBlank() }?.let { obj.put("catType", it) }
         return obj.toString()
     }
 
@@ -351,6 +353,8 @@ class MemoryStore(private val context: Context) :
             if (obj.has("pinHash") && !obj.isNull("pinHash")) editor.putString("pinHash", obj.optString("pinHash", ""))
             if (obj.has("pinSalt") && !obj.isNull("pinSalt")) editor.putString("pinSalt", obj.optString("pinSalt", ""))
             if (obj.has("biometricEnabled")) editor.putBoolean("biometricEnabled", obj.optBoolean("biometricEnabled", false))
+            if (obj.has("bgTheme") && !obj.isNull("bgTheme")) editor.putString("bgTheme", obj.optString("bgTheme", "studio").trim().take(24))
+            if (obj.has("catType") && !obj.isNull("catType")) editor.putString("catType", obj.optString("catType", "black").trim().take(24))
             editor.apply()
         } catch (_: Exception) {
             // ignore malformed JSON

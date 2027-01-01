@@ -167,6 +167,17 @@
     closeSettingsBtn: document.getElementById("close-settings-btn"),
     settingsOwnerInput: document.getElementById("settings-owner-input"),
     saveOwnerBtn: document.getElementById("save-owner-btn"),
+    bgPickerGrid: document.getElementById("bg-picker-grid"),
+    bgUnlockProgress: document.getElementById("bg-unlock-progress"),
+    catPickerGrid: document.getElementById("cat-picker-grid"),
+    catUnlockProgress: document.getElementById("cat-unlock-progress"),
+    unlockModal: document.getElementById("unlock-modal"),
+    unlockMedia: document.getElementById("unlock-media"),
+    unlockEyebrow: document.getElementById("unlock-modal-eyebrow"),
+    unlockTitle: document.getElementById("unlock-modal-title"),
+    unlockBody: document.getElementById("unlock-modal-body"),
+    unlockLaterBtn: document.getElementById("unlock-later-btn"),
+    unlockApplyBtn: document.getElementById("unlock-apply-btn"),
     exportBtn: document.getElementById("export-btn"),
     exportPdfBtn: document.getElementById("export-pdf-btn"),
     storageStatsNote: document.getElementById("storage-stats-note"),
@@ -289,6 +300,9 @@
 
     if (dateRolledOver && els.jarDrawer && !els.jarDrawer.classList.contains("hidden") && activeView === "weeks") {
       renderDrawer();
+    }
+    if (dateRolledOver && memories) {
+      syncWorldAndCatUnlocks({ prevCount: memories.length, silent: false });
     }
   }
 
@@ -576,6 +590,277 @@
     els.footerProgress.textContent = `${filledWeeks} / 52 weeks filled`;
     els.drawerStats.textContent = `${count} ${count === 1 ? "memory" : "memories"} · ${photoCount} ${photoCount === 1 ? "photo" : "photos"}`;
     els.randomMemoryBtn.disabled = count === 0;
+  }
+
+  // ---------------- Progressive 360° Scenes & Unlockable Cats ----------------
+  const BG_SEEN_KEY = "glimpse_seen_bgs_v1";
+  const LOCK_ICON_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>`;
+  const unlockQueue = [];
+  let activeUnlockEntry = null;
+  const catThumbCache = new Map();
+  let pickersBuilt = false;
+
+  function getCatVariants() { return window.MemoryJar?.CAT_VARIANTS || []; }
+  function getBgVariants() { return window.MemoryJar?.BG_VARIANTS || []; }
+  function isCatUnlocked(v, count = memories.length) { return count >= (Number(v?.unlockAt) || 1); }
+  function isBgUnlocked(bg, count = memories.length, week = getDefaultWeekForToday()) {
+    return count >= (Number(bg?.unlockNotes) || 0) || week >= (Number(bg?.unlockWeek) || 1);
+  }
+  function loadSeenBgs() {
+    try {
+      const raw = localStorage.getItem(BG_SEEN_KEY);
+      if (raw === null) return null;
+      return new Set(JSON.parse(raw));
+    } catch {
+      return new Set(["studio"]);
+    }
+  }
+  function saveSeenBgs(set) {
+    try { localStorage.setItem(BG_SEEN_KEY, JSON.stringify([...set])); } catch {}
+  }
+  function getCatThumbDataUrl(catId) {
+    if (catThumbCache.has(catId)) return catThumbCache.get(catId);
+    const render = window.MemoryJar?.renderCatPortrait;
+    if (!render) return "";
+    const cv = document.createElement("canvas");
+    cv.width = 96;
+    cv.height = 96;
+    render(cv, catId);
+    const url = cv.toDataURL("image/png");
+    catThumbCache.set(catId, url);
+    return url;
+  }
+
+  function showNextUnlockModal() {
+    if (activeUnlockEntry || !unlockQueue.length || !els.unlockModal) return;
+    const entry = unlockQueue.shift();
+    activeUnlockEntry = entry;
+    els.unlockMedia.innerHTML = "";
+    if (entry.kind === "cat") {
+      const img = document.createElement("img");
+      img.className = "unlock-cat-img";
+      img.src = getCatThumbDataUrl(entry.item.id);
+      img.alt = `${entry.item.label} cat`;
+      els.unlockMedia.appendChild(img);
+      els.unlockEyebrow.textContent = entry.isFirst ? "First companion" : "New companion";
+      els.unlockTitle.textContent = `${entry.item.label} joined!`;
+      els.unlockBody.textContent = entry.isFirst
+        ? "A tiny friend appeared beside your jar for your very first memory."
+        : "Switch companions anytime inside Jar settings.";
+      els.unlockApplyBtn.textContent = entry.isFirst ? "Say hi!" : "Meet them";
+      els.unlockLaterBtn.classList.toggle("hidden", Boolean(entry.isFirst));
+    } else {
+      const img = document.createElement("img");
+      img.className = "unlock-bg-img";
+      img.src = entry.item.thumb || entry.item.file || "";
+      img.alt = entry.item.label;
+      els.unlockMedia.appendChild(img);
+      els.unlockEyebrow.textContent = "New 360° scene";
+      els.unlockTitle.textContent = `${entry.item.label} unlocked!`;
+      els.unlockBody.textContent = "Drag around your jar to look 360° through this calm new view.";
+      els.unlockApplyBtn.textContent = "Use scene";
+      els.unlockLaterBtn.classList.remove("hidden");
+    }
+    els.unlockModal.classList.remove("hidden");
+    sound.playGlassClink?.(entry.kind === "cat" ? 760 : 620, 0.045);
+    window.AndroidBridge?.hapticLight?.();
+  }
+
+  function closeUnlockModal(applyChoice = false) {
+    const entry = activeUnlockEntry;
+    activeUnlockEntry = null;
+    if (els.unlockModal) els.unlockModal.classList.add("hidden");
+    if (entry && applyChoice) {
+      if (entry.kind === "cat") {
+        settings = saveSettings({ catType: entry.item.id });
+        jarScene.setCatType(entry.item.id);
+        jarScene.petCat?.();
+        sound.playCatMeow?.();
+      } else {
+        settings = saveSettings({ bgTheme: entry.item.id });
+        jarScene.setBackground(entry.item.id);
+        showToast(`${entry.item.label} scene active.`);
+      }
+      syncWorldAndCatPickerUI();
+    }
+    if (unlockQueue.length) {
+      setTimeout(showNextUnlockModal, 220);
+    }
+  }
+
+  function buildWorldAndCatPickers() {
+    if (pickersBuilt) return;
+    pickersBuilt = true;
+    const bgs = getBgVariants();
+    if (els.bgPickerGrid) {
+      els.bgPickerGrid.innerHTML = "";
+      bgs.forEach((bg) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "scene-chip";
+        btn.dataset.bg = bg.id;
+        btn.setAttribute("role", "radio");
+        btn.innerHTML = `
+          <span class="scene-chip-media">
+            ${bg.thumb ? `<img src="${bg.thumb}" alt="${bg.label}" loading="lazy" />` : ""}
+            <span class="scene-chip-lock hidden">${LOCK_ICON_SVG}</span>
+          </span>
+          <span class="scene-chip-name">${bg.label}</span>
+          <span class="scene-chip-req">${bg.unlockNotes === 0 ? "Default" : `${bg.unlockNotes}n · Wk ${bg.unlockWeek}`}</span>
+        `;
+        btn.addEventListener("click", () => {
+          if (!isBgUnlocked(bg)) {
+            btn.classList.remove("shake-locked");
+            void btn.offsetWidth;
+            btn.classList.add("shake-locked");
+            window.AndroidBridge?.hapticLight?.();
+            showToast(`Add ${bg.unlockNotes} notes or reach Week ${bg.unlockWeek} for ${bg.label}.`);
+            return;
+          }
+          settings = saveSettings({ bgTheme: bg.id });
+          jarScene.setBackground(bg.id);
+          syncWorldAndCatPickerUI();
+          sound.playPaperRustle(0.08, 0.024);
+          showToast(`${bg.label} scene active.`);
+        });
+        els.bgPickerGrid.appendChild(btn);
+      });
+    }
+
+    const cats = getCatVariants();
+    if (els.catPickerGrid) {
+      els.catPickerGrid.innerHTML = "";
+      cats.forEach((v) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "cat-chip";
+        btn.dataset.cat = v.id;
+        btn.setAttribute("role", "radio");
+        const thumbUrl = getCatThumbDataUrl(v.id);
+        btn.innerHTML = `
+          <span class="cat-chip-avatar">
+            ${thumbUrl ? `<img src="${thumbUrl}" alt="${v.label}" />` : ""}
+            <span class="cat-chip-lock hidden">${LOCK_ICON_SVG}</span>
+          </span>
+          <span class="cat-chip-name">${v.label}</span>
+          <span class="cat-chip-req">${v.unlockAt} ${v.unlockAt === 1 ? "note" : "notes"}</span>
+        `;
+        btn.addEventListener("click", () => {
+          if (!isCatUnlocked(v)) {
+            const need = Math.max(1, v.unlockAt - memories.length);
+            btn.classList.remove("shake-locked");
+            void btn.offsetWidth;
+            btn.classList.add("shake-locked");
+            window.AndroidBridge?.hapticLight?.();
+            showToast(`Add ${need} more ${need === 1 ? "note" : "notes"} to unlock ${v.label}.`);
+            return;
+          }
+          settings = saveSettings({ catType: v.id });
+          jarScene.setCatType(v.id);
+          syncWorldAndCatPickerUI();
+          sound.playCatMeow?.();
+          window.AndroidBridge?.hapticLight?.();
+          showToast(`${v.label} joined your jar.`);
+        });
+        els.catPickerGrid.appendChild(btn);
+      });
+    }
+    syncWorldAndCatPickerUI();
+  }
+
+  function syncWorldAndCatPickerUI() {
+    const count = memories.length;
+    const week = getDefaultWeekForToday();
+    const bgs = getBgVariants();
+    const bgUnlockedCount = bgs.filter((b) => isBgUnlocked(b, count, week)).length;
+    if (els.bgUnlockProgress) els.bgUnlockProgress.textContent = `${bgUnlockedCount} / ${bgs.length}`;
+    if (els.bgPickerGrid) {
+      const activeBg = settings.bgTheme || "studio";
+      els.bgPickerGrid.querySelectorAll(".scene-chip").forEach((btn) => {
+        const bg = bgs.find((b) => b.id === btn.dataset.bg);
+        if (!bg) return;
+        const ok = isBgUnlocked(bg, count, week);
+        const on = ok && bg.id === activeBg;
+        btn.classList.toggle("active", on);
+        btn.classList.toggle("locked", !ok);
+        btn.setAttribute("aria-checked", String(on));
+        btn.querySelector(".scene-chip-lock")?.classList.toggle("hidden", ok);
+      });
+    }
+
+    const cats = getCatVariants();
+    const catUnlockedCount = cats.filter((v) => isCatUnlocked(v, count)).length;
+    if (els.catUnlockProgress) els.catUnlockProgress.textContent = `${catUnlockedCount} / ${cats.length}`;
+    if (els.catPickerGrid) {
+      const activeCat = settings.catType || "black";
+      els.catPickerGrid.querySelectorAll(".cat-chip").forEach((btn) => {
+        const v = cats.find((c) => c.id === btn.dataset.cat);
+        if (!v) return;
+        const ok = isCatUnlocked(v, count);
+        const on = ok && v.id === activeCat;
+        btn.classList.toggle("active", on);
+        btn.classList.toggle("locked", !ok);
+        btn.setAttribute("aria-checked", String(on));
+        btn.querySelector(".cat-chip-lock")?.classList.toggle("hidden", ok);
+      });
+    }
+  }
+
+  function syncWorldAndCatUnlocks({ prevCount = null, silent = false } = {}) {
+    const count = memories.length;
+    const week = getDefaultWeekForToday();
+    const cats = getCatVariants();
+    const unlockedCats = cats.filter((v) => isCatUnlocked(v, count));
+    const hasAnyCat = unlockedCats.length > 0;
+
+    // 0 notes = NO cat; first note pops Midnight onto the tray!
+    jarScene.setCatVisible(hasAnyCat, !silent && prevCount === 0 && count > 0);
+    const curCat = settings.catType || "black";
+    if (hasAnyCat) {
+      const valid = unlockedCats.some((v) => v.id === curCat) ? curCat : unlockedCats[unlockedCats.length - 1].id;
+      if (valid !== curCat) settings = saveSettings({ catType: valid });
+      jarScene.setCatType(valid);
+    } else if (curCat !== "black") {
+      settings = saveSettings({ catType: "black" });
+      jarScene.setCatType("black");
+    }
+
+    // Background validation & 360° panoramic rendering
+    const bgs = getBgVariants();
+    const curBg = settings.bgTheme || "studio";
+    const bgObj = bgs.find((b) => b.id === curBg);
+    const validBg = (bgObj && isBgUnlocked(bgObj, count, week)) ? bgObj.id : "studio";
+    if (validBg !== curBg) settings = saveSettings({ bgTheme: validBg });
+    jarScene.setBackground(validBg);
+
+    syncWorldAndCatPickerUI();
+
+    // Track seen unlocked scenes so both note-based and date/week-based unlocks celebrate ONCE
+    let seenBgs = loadSeenBgs();
+    const firstSeed = seenBgs === null;
+    if (firstSeed) {
+      seenBgs = new Set(bgs.filter((b) => isBgUnlocked(b, count, week)).map((b) => b.id));
+      saveSeenBgs(seenBgs);
+    } else {
+      const newlyUnlockedBgs = bgs.filter((b) => b.unlockNotes > 0 && isBgUnlocked(b, count, week) && !seenBgs.has(b.id));
+      if (newlyUnlockedBgs.length > 0) {
+        newlyUnlockedBgs.forEach((b) => seenBgs.add(b.id));
+        saveSeenBgs(seenBgs);
+        if (!silent) {
+          newlyUnlockedBgs.forEach((b) => unlockQueue.push({ kind: "bg", item: b }));
+        }
+      }
+    }
+
+    // Celebrate newly unlocked cat breeds
+    if (!silent && prevCount !== null && count > prevCount) {
+      const newCats = cats.filter((v) => prevCount < v.unlockAt && count >= v.unlockAt);
+      newCats.forEach((v) => unlockQueue.unshift({ kind: "cat", item: v, isFirst: v.unlockAt === 1 && prevCount === 0 }));
+    }
+
+    if (unlockQueue.length && !activeUnlockEntry) {
+      setTimeout(showNextUnlockModal, 360);
+    }
   }
 
   // ---------------- Photo Upload Helpers ----------------
@@ -893,6 +1178,7 @@
     const cardRect = els.noteCard.getBoundingClientRect();
 
     try {
+      const prevCount = memories.length;
       const saved = await putMemory(memory);
       memories.push(saved);
       memories.sort((a, b) => (a.week - b.week) || (a.createdAt - b.createdAt));
@@ -908,6 +1194,7 @@
 
       await animateNoteIntoJar(saved, cardRect);
       updateStatusUI();
+      syncWorldAndCatUnlocks({ prevCount, silent: false });
       showToast(`Week ${week} tossed into your jar.`);
     } catch {
       showToast("Couldn't save your note. Please try again.");
@@ -2038,6 +2325,7 @@
     activeReaderList = activeReaderList.filter((m) => m.id !== mem.id);
     jarScene.syncMemories(memories);
     updateStatusUI();
+    syncWorldAndCatUnlocks({ silent: true });
     showToast("Removed from jar.");
 
     if (activeReaderList.length === 0) {
@@ -2074,6 +2362,8 @@
     if (!ctx) return;
 
     const mini = Object.create(jarScene);
+    mini.catVisible = true;
+    mini.catType = settings.catType || "black";
     mini.catPos = [0, 0, 0];
     mini.catScale = 1.18;
     mini.catTime = 0.6;
@@ -2611,6 +2901,8 @@
   // ---------------- Settings & Backup ----------------
   function openSettings() {
     els.settingsOwnerInput.value = settings.ownerName;
+    buildWorldAndCatPickers();
+    syncWorldAndCatPickerUI();
     els.settingsModal.classList.remove("hidden");
     document.body.style.overflow = "hidden";
     window.GlimpseFeatures?.onSettingsOpened?.();
@@ -2692,9 +2984,11 @@
         applySettingsUI();
       }
 
+      const prevCount = memories.length;
       memories = await getAllMemories();
       jarScene.syncMemories(memories);
       updateStatusUI();
+      syncWorldAndCatUnlocks({ prevCount, silent: false });
       if (!els.jarDrawer.classList.contains("hidden")) renderDrawer();
       closeSettings();
       showToast(`Imported ${importedCount} memories.`);
@@ -2713,6 +3007,7 @@
     memories = [];
     jarScene.syncMemories([]);
     updateStatusUI();
+    syncWorldAndCatUnlocks({ silent: true });
     if (!els.jarDrawer.classList.contains("hidden")) renderDrawer();
     closeSettings();
     showToast("Jar emptied.");
@@ -2834,6 +3129,13 @@
       applySettingsUI();
       showToast("Jar renamed.");
       closeSettings();
+    });
+
+    // Unlock celebration modal actions
+    els.unlockApplyBtn?.addEventListener("click", () => closeUnlockModal(true));
+    els.unlockLaterBtn?.addEventListener("click", () => closeUnlockModal(false));
+    els.unlockModal?.addEventListener("click", (e) => {
+      if (e.target === els.unlockModal) closeUnlockModal(false);
     });
 
     // Sound toggle
@@ -3374,9 +3676,10 @@
 
     memories = await getAllMemories();
 
-    // Fresh new-user release starts with a completely empty jar (0 notes, 0 photos).
+    // Fresh new-user release starts with a completely empty jar (0 notes, 0 photos, NO cat until 1st note).
     jarScene.syncMemories(memories);
     updateStatusUI();
+    syncWorldAndCatUnlocks({ silent: true });
 
     // Auto-show the interactive welcome guide on first launch for new users
     try {
@@ -3411,6 +3714,10 @@
   };
   window.MemoryJar.handleBack = () => {
     if (window.GlimpseFeatures?.handleBack?.()) return true;
+    if (els.unlockModal && !els.unlockModal.classList.contains("hidden")) {
+      closeUnlockModal(false);
+      return true;
+    }
     if (els.guideModal && !els.guideModal.classList.contains("hidden")) {
       closeGuide();
       return true;
