@@ -2360,56 +2360,99 @@
       };
       addPart([0, 0.30, -0.01], drawUnifiedSmoothBody);
 
-      // Cozy berry-crimson knit scarf around the cat's neck in Winter (Dec–Feb)
+      // Silky-smooth continuous 360° berry-crimson knit scarf around the cat's neck in Winter
+      // Drawn as two seamless depth-split arcs (far half behind neck, near half in front) — zero beads/seams!
       if (this.season === "winter") {
-        addPart([0, 0.50, 0.04], () => {
-          const scarfPts = [];
-          const scarfRad = [];
-          const angStart = -0.35, angEnd = Math.PI + 0.35;
-          for (let i = 0; i <= 14; i++) {
-            const u = i / 14;
-            const a = angStart + (angEnd - angStart) * u;
-            scarfPts.push([Math.cos(a) * 0.145, 0.515 - Math.sin(a) * 0.022, Math.sin(a) * 0.125]);
-            scarfRad.push(0.036 + Math.sin(u * Math.PI) * 0.012);
+        const ringN = 36;
+        const rx = 0.146, rz = 0.130, ry = 0.512;
+        const neckWorldZ = this.project(catToWorld(0, ry, 0), cam).z;
+        const ringPts = [];
+        for (let i = 0; i < ringN; i++) {
+          const a = (i / ringN) * Math.PI * 2;
+          const p3 = [Math.cos(a) * rx, ry + Math.sin(a) * 0.006, Math.sin(a) * rz];
+          const s = this.project(catToWorld(p3[0], p3[1], p3[2]), cam);
+          ringPts.push({ p3, s, isFront: s.z <= neckWorldZ + 0.002 });
+        }
+        const drawScarfArcs = (wantFront) => {
+          const runs = [];
+          let cur = [];
+          for (let i = 0; i < ringN; i++) {
+            const pt = ringPts[i];
+            if (pt.isFront === wantFront) {
+              cur.push(pt);
+            } else if (cur.length > 0) {
+              runs.push(cur);
+              cur = [];
+            }
           }
-          const proj = scarfPts.map((p, i) => {
-            const s = this.project(catToWorld(p[0], p[1], p[2]), cam);
-            return { x: s.x, y: s.y, r: Math.max(2.6, scarfRad[i] * S * 1.15 * cam.focal / Math.max(2, s.z)) };
-          });
+          if (cur.length > 0) {
+            if (runs.length > 0 && ringPts[0].isFront === wantFront && ringPts[ringN - 1].isFront === wantFront) {
+              runs[0] = cur.concat(runs[0]);
+            } else {
+              runs.push(cur);
+            }
+          }
+          for (const run of runs) {
+            if (run.length < 2) continue;
+            const avgZ = run.reduce((a, b) => a + b.s.z, 0) / run.length;
+            const pxR = Math.max(2.8, 0.036 * S * 1.12 * cam.focal / Math.max(2, avgZ));
+            ctx.save();
+            ctx.lineCap = "round";
+            ctx.lineJoin = "round";
+            ctx.beginPath();
+            run.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.s.x, pt.s.y) : ctx.lineTo(pt.s.x, pt.s.y)));
+            ctx.strokeStyle = "rgba(44, 14, 17, 0.88)";
+            ctx.lineWidth = pxR * 2.24;
+            ctx.stroke();
+
+            const first = run[0].s, last = run[run.length - 1].s;
+            const sg = ctx.createLinearGradient(first.x, first.y - pxR, last.x, last.y + pxR);
+            sg.addColorStop(0.0, wantFront ? "#c84a4c" : "#9c2d31");
+            sg.addColorStop(0.5, wantFront ? "#b13639" : "#872327");
+            sg.addColorStop(1.0, wantFront ? "#8a2428" : "#6c1a1e");
+            ctx.strokeStyle = sg;
+            ctx.lineWidth = pxR * 1.80;
+            ctx.stroke();
+
+            // Delicate smooth top sheen along collar
+            ctx.beginPath();
+            run.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.s.x, pt.s.y - pxR * 0.30) : ctx.lineTo(pt.s.x, pt.s.y - pxR * 0.30)));
+            ctx.strokeStyle = wantFront ? "rgba(255, 224, 218, 0.28)" : "rgba(255, 214, 208, 0.14)";
+            ctx.lineWidth = Math.max(1.1, pxR * 0.36);
+            ctx.stroke();
+            ctx.restore();
+          }
+        };
+        addPart([0, ry, -0.18], () => drawScarfArcs(false));
+        addPart([0, ry, 0.18], () => drawScarfArcs(true));
+
+        // Cute hanging scarf tail anchored forward on the chest (hides cleanly behind body on rear view!)
+        addPart([-0.088, 0.42, 0.22], () => {
+          const sway = Math.sin(this.time * 1.45) * 0.008;
+          const catFwdW = norm3(sub3(catToWorld(0, 0.44, 1), catToWorld(0, 0.44, 0)));
+          const chestFacing = dot3(catFwdW, norm3(sub3(cam.pos, catToWorld(0, 0.44, 0))));
+          if (chestFacing < -0.10) return;
+          const tailTop = this.project(catToWorld(-0.082, 0.502, 0.132), cam);
+          const tailMid = this.project(catToWorld(-0.102 + sway * 0.5, 0.432, 0.185), cam);
+          const tailTip = this.project(catToWorld(-0.114 + sway, 0.365, 0.215), cam);
+          const wPx = Math.max(5.2, 0.036 * S * 1.12 * cam.focal / Math.max(2, tailMid.z) * 1.55);
           ctx.save();
-          // Soft dark ink backing stroke for cel-shaded match
           ctx.lineCap = "round";
           ctx.lineJoin = "round";
           ctx.beginPath();
-          proj.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
-          ctx.strokeStyle = "rgba(42, 14, 16, 0.85)";
-          ctx.lineWidth = proj[7].r * 2.15;
+          ctx.moveTo(tailTop.x, tailTop.y);
+          ctx.quadraticCurveTo(tailMid.x, tailMid.y, tailTip.x, tailTip.y);
+          ctx.strokeStyle = "rgba(44, 14, 17, 0.86)";
+          ctx.lineWidth = wPx + 2.4;
           ctx.stroke();
-          // Berry-crimson knit band
-          const sg = ctx.createLinearGradient(proj[0].x, proj[0].y - 6, proj[14].x, proj[14].y + 8);
-          sg.addColorStop(0.0, "#c84b49");
-          sg.addColorStop(0.5, "#a63134");
-          sg.addColorStop(1.0, "#751e22");
-          ctx.strokeStyle = sg;
-          ctx.lineWidth = proj[7].r * 1.72;
+          ctx.strokeStyle = "#bd3f41";
+          ctx.lineWidth = wPx - 0.6;
           ctx.stroke();
-          // Cozy knit scarf highlight + hanging tail
-          ctx.save();
-          ctx.strokeStyle = "rgba(255, 214, 206, 0.30)";
-          ctx.lineWidth = Math.max(1.2, proj[7].r * 0.42);
-          ctx.setLineDash([2.5, 2.5]);
-          ctx.stroke();
-          ctx.restore();
-          const tailAnchor = this.project(catToWorld(-0.08, 0.495, 0.115), cam);
-          const tailTip = this.project(catToWorld(-0.112 + Math.sin(this.time * 1.5) * 0.008, 0.375, 0.14), cam);
+          ctx.strokeStyle = "rgba(255, 226, 218, 0.68)";
+          ctx.lineWidth = 1.4;
           ctx.beginPath();
-          ctx.moveTo(tailAnchor.x, tailAnchor.y);
-          ctx.lineTo(tailTip.x, tailTip.y);
-          ctx.strokeStyle = "rgba(42, 14, 16, 0.78)";
-          ctx.lineWidth = Math.max(4.6, proj[7].r * 1.28);
-          ctx.stroke();
-          ctx.strokeStyle = "#b93d3f";
-          ctx.lineWidth = Math.max(3.0, proj[7].r * 0.92);
+          ctx.moveTo(tailTip.x - wPx * 0.24, tailTip.y + 0.6);
+          ctx.lineTo(tailTip.x + wPx * 0.24, tailTip.y + 0.6);
           ctx.stroke();
           ctx.restore();
         });
@@ -2800,6 +2843,52 @@
         }
 
         ctx.restore(); // clip inside head hull
+
+        // Cute pillowy snow cap resting right between the cat's ears in Winter (3D head-locked!)
+        if (this.season === "winter") {
+          const capPuffs = [
+            { lx: -0.075, ly: 0.236, lz: 0.015, r: 0.056 },
+            { lx: 0.075, ly: 0.236, lz: 0.015, r: 0.056 },
+            { lx: 0.0, ly: 0.258, lz: 0.008, r: 0.078 },
+          ];
+          // Soft icy contact shadow seated lightly on the velvet crown
+          const shP = this.project(catToWorld(...headLocalToCat(0, 0.228, 0.018)), cam);
+          const shR = Math.max(4, 0.135 * S * cam.focal / Math.max(2, shP.z));
+          ctx.save();
+          ctx.fillStyle = "rgba(8, 12, 18, 0.28)";
+          ctx.beginPath();
+          ctx.ellipse(shP.x, shP.y + 1.5, shR, shR * 0.34, 0, 0, Math.PI * 2);
+          ctx.fill();
+          // Outer soft contour puffs then bright snow-white top highlight
+          const projPuffs = capPuffs.map((pf) => {
+            const p = this.project(catToWorld(...headLocalToCat(pf.lx, pf.ly, pf.lz)), cam);
+            const pr = Math.max(3.2, pf.r * S * 1.02 * cam.focal / Math.max(2, p.z));
+            return { x: p.x, y: p.y, r: pr };
+          });
+          ctx.fillStyle = "rgba(74, 102, 122, 0.42)";
+          for (const pf of projPuffs) {
+            ctx.beginPath();
+            ctx.ellipse(pf.x, pf.y, pf.r * 1.12 + 0.9, pf.r * 0.72 + 0.9, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          for (const pf of projPuffs) {
+            const sg = ctx.createRadialGradient(pf.x - pf.r * 0.25, pf.y - pf.r * 0.28, pf.r * 0.08, pf.x, pf.y + pf.r * 0.12, pf.r * 1.18);
+            sg.addColorStop(0.0, "#ffffff");
+            sg.addColorStop(0.62, "#f0f7fb");
+            sg.addColorStop(1.0, "#c8dce8");
+            ctx.fillStyle = sg;
+            ctx.beginPath();
+            ctx.ellipse(pf.x, pf.y, pf.r * 1.12, pf.r * 0.72, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          // Tiny sparkle glint on top puff
+          const topP = projPuffs[2];
+          ctx.fillStyle = "rgba(255, 255, 255, 0.95)";
+          ctx.beginPath();
+          ctx.ellipse(topP.x - topP.r * 0.26, topP.y - topP.r * 0.26, topP.r * 0.28, topP.r * 0.14, -0.3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
       };
 
       addPart([0, 0.77, 0.03], draw3DHead);
@@ -3931,31 +4020,56 @@
       const sPt = (x, y, z) => this.project([x, y, z], cam);
       ctx.save();
       if (season === "winter") {
-        // Tiny frosted snow puffs & crystalline star flakes near back-right & front-left edges
-        const puffs = [[-1.56, 0.02, -0.96, 0.11], [-1.42, 0.02, -1.04, 0.075], [1.56, 0.02, -1.06, 0.095], [1.44, 0.02, 1.06, 0.07]];
+        // Even, symmetrical pillowy snowdrifts tucked softly around the tray corners
+        const puffs = [
+          [-1.58, 0.02, -0.98, 0.12], [-1.42, 0.02, -1.06, 0.085],
+          [1.58, 0.02, -1.00, 0.115], [1.44, 0.02, -1.09, 0.08],
+          [1.52, 0.02, 1.06, 0.095], [-1.62, 0.02, 1.08, 0.082],
+        ];
         for (const [x, y, z, r] of puffs) {
           const p = sPt(x, y, z);
-          const pr = Math.max(2.8, r * cam.focal / Math.max(2.2, p.z) * 0.6);
-          const g = ctx.createRadialGradient(p.x - pr * 0.25, p.y - pr * 0.25, 0.5, p.x, p.y, pr);
-          g.addColorStop(0, "rgba(255,255,255,0.95)");
-          g.addColorStop(0.7, "rgba(220,235,244,0.72)");
-          g.addColorStop(1, "rgba(200,220,232,0)");
+          const pr = Math.max(3.4, r * cam.focal / Math.max(2.2, p.z) * 0.62);
+          const g = ctx.createRadialGradient(p.x - pr * 0.22, p.y - pr * 0.24, 0.5, p.x, p.y, pr);
+          g.addColorStop(0.0, "rgba(255,255,255,0.98)");
+          g.addColorStop(0.68, "rgba(228,240,248,0.88)");
+          g.addColorStop(1.0, "rgba(198,218,232,0)");
           ctx.fillStyle = g;
-          ctx.beginPath(); ctx.ellipse(p.x, p.y, pr * 1.18, pr * 0.62, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(p.x, p.y, pr * 1.22, pr * 0.66, 0, 0, Math.PI * 2); ctx.fill();
         }
-        for (const [x, z] of [[-1.58, -0.68], [1.26, -1.16], [1.62, 0.26]]) {
-          const p = sPt(x, 0.022, z);
-          const r = 4.2;
-          ctx.strokeStyle = "rgba(130, 168, 190, 0.58)";
-          ctx.lineWidth = 1;
-          for (let k = 0; k < 3; k++) {
-            const a = (k * Math.PI) / 3;
-            ctx.beginPath();
-            ctx.moveTo(p.x - Math.cos(a) * r, p.y - Math.sin(a) * r * 0.62);
-            ctx.lineTo(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r * 0.62);
-            ctx.stroke();
+        // Crisp, symmetrical 6-pointed geometric snowflakes projected evenly on the XZ tray plane
+        const drawSnowflake3D = (cx, cz, rad) => {
+          const c = sPt(cx, 0.026, cz);
+          const bOff = rad * 0.62;
+          const bLen = rad * 0.34;
+          const bAng = 0.78;
+          ctx.save();
+          ctx.lineCap = "round";
+          // Subtle white halo underneath for crisp visibility against cool slate tray
+          for (const [stroke, lw] of [["rgba(255,255,255,0.85)", 2.3], ["rgba(104,150,182,0.80)", 1.05]]) {
+            ctx.strokeStyle = stroke;
+            ctx.lineWidth = lw;
+            for (let k = 0; k < 6; k++) {
+              const a = (k * Math.PI) / 3 + 0.18;
+              const dx = Math.cos(a), dz = Math.sin(a);
+              const tip = sPt(cx + dx * rad, 0.026, cz + dz * rad);
+              const mid = sPt(cx + dx * bOff, 0.026, cz + dz * bOff);
+              const bl = sPt(cx + dx * bOff + Math.cos(a + bAng) * bLen, 0.026, cz + dz * bOff + Math.sin(a + bAng) * bLen);
+              const br = sPt(cx + dx * bOff + Math.cos(a - bAng) * bLen, 0.026, cz + dz * bOff + Math.sin(a - bAng) * bLen);
+              ctx.beginPath();
+              ctx.moveTo(c.x, c.y); ctx.lineTo(tip.x, tip.y);
+              ctx.moveTo(mid.x, mid.y); ctx.lineTo(bl.x, bl.y);
+              ctx.moveTo(mid.x, mid.y); ctx.lineTo(br.x, br.y);
+              ctx.stroke();
+            }
           }
-        }
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath(); ctx.arc(c.x, c.y, 1.35, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        };
+        drawSnowflake3D(-1.58, -0.56, 0.105);
+        drawSnowflake3D(1.26, -1.16, 0.095);
+        drawSnowflake3D(1.66, 0.18, 0.09);
+        drawSnowflake3D(-1.18, -1.18, 0.075);
       } else if (season === "spring") {
         // Pale pink cherry blossom & 2 fallen petals
         const p = sPt(-1.54, 0.025, -0.92);

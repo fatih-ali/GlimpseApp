@@ -20,11 +20,13 @@
   const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
   let composerMood = "";
+  let composerSealed = false;
   let editMood = "";
   let composerAudioUrl = null;
   let composerAudioDur = 0;
   let editPendingAudioUrl = undefined;
   let editPendingAudioDur = 0;
+  let activeSealUnsealCb = null;
 
   let activeRecorder = null;
   let nativeRecording = false;
@@ -311,34 +313,50 @@
     window.MemoryJar?.scene?.setTagText?.(cfg.tagText || "2027 MEMORIES");
   }
 
-  // ---------------- 4. Year Locked Mode ----------------
+  // ---------------- 4. Per-Note Seal Until Dec 31, 2027 ----------------
   function unsealTimestamp() {
     return new Date(2027, 11, 31, 0, 0, 0).getTime(); // Dec 31, 2027 local midnight
   }
 
-  function isJarSealed() {
-    if (bypassSealOnce) return false;
-    const cfg = loadCfg();
-    if (!cfg.yearLocked) return false;
+  function isNoteSealed(mem) {
+    if (!mem || !mem.sealed) return false;
     return Date.now() < unsealTimestamp();
   }
 
-  function openSealModal(memCount) {
+  function syncComposerSealUI() {
+    const btn = document.getElementById("composer-seal-btn");
+    const lbl = document.getElementById("composer-seal-label");
+    if (!btn) return;
+    btn.classList.toggle("active", composerSealed);
+    btn.setAttribute("aria-pressed", String(composerSealed));
+    if (lbl) lbl.textContent = composerSealed ? "Sealed" : "Seal";
+  }
+
+  function openNoteSealModal(mem, onUnsealEarly) {
     const modal = document.getElementById("seal-modal");
     const daysEl = document.getElementById("seal-days-left");
     const countEl = document.getElementById("seal-memory-count");
+    const unsealBtn = document.getElementById("seal-peek-btn");
     if (!modal) return;
+    activeSealUnsealCb = typeof onUnsealEarly === "function" ? onUnsealEarly : null;
     const days = Math.max(1, Math.ceil((unsealTimestamp() - Date.now()) / 86400000));
     if (daysEl) daysEl.textContent = `${days} ${days === 1 ? "day" : "days"} left`;
-    if (countEl) countEl.textContent = `${memCount} ${memCount === 1 ? "memory" : "memories"} sealed inside`;
+    if (countEl) {
+      countEl.textContent = mem?.week ? `Week ${mem.week} memory · opens Dec 31, 2027` : "This memory opens on Dec 31, 2027";
+    }
+    if (unsealBtn) unsealBtn.classList.toggle("hidden", !activeSealUnsealCb);
     modal.classList.remove("hidden");
     document.body.style.overflow = "hidden";
     window.AndroidBridge?.hapticLight?.();
   }
 
   function closeSealModal() {
+    activeSealUnsealCb = null;
     document.getElementById("seal-modal")?.classList.add("hidden");
-    document.body.style.overflow = "";
+    if (document.getElementById("jar-drawer")?.classList.contains("hidden") &&
+        document.getElementById("reader-modal")?.classList.contains("hidden")) {
+      document.body.style.overflow = "";
+    }
   }
 
   // ---------------- 5. Gentle Weekly Reminder + .ics ----------------
@@ -609,24 +627,21 @@
       toast("Jar tag updated.");
     });
 
-    // Year Locked toggle
-    const yearLockToggle = document.getElementById("setting-year-lock-toggle");
-    if (yearLockToggle) {
-      yearLockToggle.checked = Boolean(loadCfg().yearLocked);
-      yearLockToggle.addEventListener("change", () => {
-        bypassSealOnce = false;
-        saveCfg({ yearLocked: yearLockToggle.checked });
-        toast(yearLockToggle.checked ? "Jar sealed until Dec 31, 2027." : "Jar unlocked.");
-      });
-    }
+    // Per-note seal toggle inside Composer
+    document.getElementById("composer-seal-btn")?.addEventListener("click", () => {
+      composerSealed = !composerSealed;
+      syncComposerSealUI();
+      window.AndroidBridge?.hapticLight?.();
+    });
 
     // Seal modal buttons
     document.getElementById("seal-keep-btn")?.addEventListener("click", closeSealModal);
     document.getElementById("seal-peek-btn")?.addEventListener("click", () => {
-      bypassSealOnce = true;
+      const cb = activeSealUnsealCb;
+      if (!cb) { closeSealModal(); return; }
+      if (!window.confirm("Break the wax seal early and unlock this note now?")) return;
       closeSealModal();
-      document.getElementById("jar-canvas")?.click();
-      toast("Peeking inside — seal resets next time you reopen.");
+      cb();
     });
 
     // Weekly reminder controls
@@ -703,6 +718,7 @@
     stopActivePlayback,
     getComposerExtras: () => ({
       mood: composerMood,
+      sealed: composerSealed,
       audioDataUrl: composerAudioUrl,
       audioDuration: composerAudioDur,
     }),
@@ -710,9 +726,11 @@
       stopRecording();
       stopActivePlayback();
       composerMood = "";
+      composerSealed = false;
       composerAudioUrl = null;
       composerAudioDur = 0;
       syncMoodRow("composer-mood-row", "");
+      syncComposerSealUI();
       syncVoiceUI("composer");
     },
     beginEditExtras: (mem) => {
@@ -731,14 +749,14 @@
     }),
     onSettingsOpened: () => {
       applyTagFromSettings();
-      const yl = document.getElementById("setting-year-lock-toggle");
-      if (yl) yl.checked = Boolean(loadCfg().yearLocked);
       syncReminderUI();
       syncLockSettingsUI();
     },
     onTagSynced: () => applyTagFromSettings(),
-    shouldSealJar: () => isJarSealed(),
-    openSealModal,
+    isNoteSealed,
+    openNoteSealModal,
+    shouldSealJar: () => false,
+    openSealModal: () => {},
     onBiometricResult: (ok) => {
       if (ok && isLocked) closePinOverlay();
     },

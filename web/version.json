@@ -1,9 +1,9 @@
 {
-  "versionCode": 5,
-  "versionName": "1.1.2",
+  "versionCode": 6,
+  "versionName": "1.2.0",
   "releasedAt": "2027-01-01",
-  "notes": "Update alerts now pop up right on the main screen whenever a new version is out, and downloads use Android's native DownloadManager (no stuck browser sheet).",
-  "androidApkUrl": "https://github.com/fatih-ali/GlimpseApp/releases/download/v1.1.2/Glimpse-2027.apk",
-  "iosIpaUrl": "https://github.com/fatih-ali/GlimpseApp/releases/download/v1.1.2/Glimpse-iOS-unsigned.ipa",
+  "notes": "Even 6-point winter snowflakes, cute snow cap on the cat's head, silky 360° knit scarf, per-note wax seal lock until Dec 31, and a sleeker, tighter Note Composer!",
+  "androidApkUrl": "https://github.com/fatih-ali/GlimpseApp/releases/download/v1.2.0/Glimpse-2027.apk",
+  "iosIpaUrl": "https://github.com/fatih-ali/GlimpseApp/releases/download/v1.2.0/Glimpse-iOS-unsigned.ipa",
   "releaseUrl": "https://github.com/fatih-ali/GlimpseApp/releases/latest"
 }

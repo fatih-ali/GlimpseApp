@@ -880,6 +880,7 @@
       foldStyle: FOLD_STYLES[Math.floor(Math.random() * FOLD_STYLES.length)],
       imageDataUrl: attachedImageUrl,
       mood: extras.mood || "",
+      sealed: Boolean(extras.sealed),
       audioDataUrl: extras.audioDataUrl || null,
       audioDuration: extras.audioDataUrl ? (extras.audioDuration || 0) : 0,
       createdAt: now,
@@ -920,8 +921,9 @@
   function getFilteredMemories() {
     const q = searchQuery.trim().toLowerCase();
     return memories.filter((m) => {
-      if (currentFilter === "photos" && !m.imageDataUrl) return false;
+      if (currentFilter === "photos" && (!m.imageDataUrl || window.GlimpseFeatures?.isNoteSealed?.(m))) return false;
       if (!q) return true;
+      if (window.GlimpseFeatures?.isNoteSealed?.(m)) return false;
       return (
         (m.title || "").toLowerCase().includes(q) ||
         (m.text || "").toLowerCase().includes(q) ||
@@ -1017,6 +1019,37 @@
       clip.className = "pin-paperclip";
       clip.setAttribute("aria-hidden", "true");
       card.appendChild(clip);
+
+      const isSealedCard = Boolean(window.GlimpseFeatures?.isNoteSealed?.(mem));
+      if (isSealedCard) {
+        card.className = "slip-card pin-card sealed-pin-card";
+        card.dataset.tone = "alabaster";
+        const meta = document.createElement("div");
+        meta.className = "slip-meta";
+        meta.innerHTML = `<span class="slip-week">Week ${mem.week}</span><span class="pin-meta-date">${shortDate}</span>`;
+        card.appendChild(meta);
+        const lockBody = document.createElement("div");
+        lockBody.className = "sealed-pin-body";
+        lockBody.innerHTML = `<div class="sealed-pin-wax" aria-hidden="true">27</div><span class="sealed-pin-label">Sealed until<br/>Dec 31, 2027</span>`;
+        card.appendChild(lockBody);
+        card.addEventListener("click", () => {
+          window.GlimpseFeatures.openNoteSealModal(mem, async () => {
+            const unsealed = await putMemory({ ...mem, sealed: false, updatedAt: Date.now() });
+            const idxM = memories.findIndex((x) => x.id === unsealed.id);
+            if (idxM >= 0) memories[idxM] = unsealed;
+            renderDrawer();
+            openReader([unsealed], 0);
+          });
+        });
+        // Pick shortest column just like regular cards
+        let best = 0;
+        for (let c = 1; c < colCount; c++) {
+          if (colHeights[c] < colHeights[best]) best = c;
+        }
+        cols[best].appendChild(card);
+        colHeights[best] += 136;
+        return;
+      }
 
       if (hasPhoto) {
         const photoWrap = document.createElement("div");
@@ -1325,7 +1358,9 @@
         // Build sliding deck so EVERY filled week slides smoothly (even 1-memory weeks!)
         const slidesData = [];
         ordered.forEach((mem, memIdx) => {
-          if (mem.imageDataUrl) {
+          if (window.GlimpseFeatures?.isNoteSealed?.(mem)) {
+            slidesData.push({ kind: "sealed", mem, memIdx });
+          } else if (mem.imageDataUrl) {
             slidesData.push({ kind: "photo", mem, memIdx });
             if (ordered.length === 1) {
               slidesData.push({ kind: "note", mem, memIdx });
@@ -1344,7 +1379,11 @@
         const slideEls = slidesData.map((sd, idx) => {
           const { kind, mem } = sd;
           const slide = document.createElement("div");
-          if (kind === "photo") {
+          if (kind === "sealed") {
+            slide.className = `week-slide week-slide-note week-slide-sealed${idx === 0 ? " active" : ""}`;
+            slide.dataset.tone = "alabaster";
+            slide.innerHTML = `<div class="sealed-pin-wax sealed-cal-wax" aria-hidden="true">27</div><span class="sealed-pin-label">Sealed</span>`;
+          } else if (kind === "photo") {
             slide.className = `week-slide week-slide-photo${idx === 0 ? " active" : ""}`;
             const img = document.createElement("img");
             img.src = mem.imageDataUrl;
@@ -1429,7 +1468,9 @@
             countLabelEl.textContent = `${sd.memIdx + 1} / ${ordered.length}`;
           }
           if (captionEl) {
-            captionEl.textContent = sd.kind === "stamp" ? "kept in jar" : (mem.title || (sd.kind === "photo" ? `Week ${w} memory` : ""));
+            captionEl.textContent = sd.kind === "sealed"
+              ? "Sealed until Dec 31"
+              : sd.kind === "stamp" ? "kept in jar" : (mem.title || (sd.kind === "photo" ? `Week ${w} memory` : ""));
           }
           if (dotEls.length > 0) {
             const activeDot = idx % dotEls.length;
@@ -1583,10 +1624,6 @@
   let drawerOpenedAt = 0;
 
   function openDrawer() {
-    if (window.GlimpseFeatures?.shouldSealJar?.()) {
-      window.GlimpseFeatures.openSealModal(memories.length);
-      return;
-    }
     if (pendingShakeRevealTimer) {
       clearTimeout(pendingShakeRevealTimer);
       pendingShakeRevealTimer = null;
@@ -1628,6 +1665,18 @@
   // ---------------- Memory Reader / Unfold ----------------
   function openReader(list, index, seamless = false) {
     if (!list || list.length === 0) return;
+    const targetMem = list[index];
+    if (targetMem && window.GlimpseFeatures?.isNoteSealed?.(targetMem)) {
+      window.GlimpseFeatures.openNoteSealModal(targetMem, async () => {
+        const unsealed = await putMemory({ ...targetMem, sealed: false, updatedAt: Date.now() });
+        const idxM = memories.findIndex((x) => x.id === unsealed.id);
+        if (idxM >= 0) memories[idxM] = unsealed;
+        list[index] = unsealed;
+        if (!els.jarDrawer.classList.contains("hidden")) renderDrawer();
+        openReader(list, index, seamless);
+      });
+      return;
+    }
     activeReaderList = list;
     activeReaderIndex = index;
     isReaderSwiping = false;
@@ -1813,10 +1862,6 @@
   // then morphs seamlessly straight into the finished Reader card (zero broken flaps or half-baked states).
   async function pickRandomMemory() {
     if (memories.length === 0 || isPickingRandom || isAnimatingDrop) return;
-    if (window.GlimpseFeatures?.shouldSealJar?.()) {
-      window.GlimpseFeatures.openSealModal(memories.length);
-      return;
-    }
     isPickingRandom = true;
 
     const idx = Math.floor(Math.random() * memories.length);
@@ -2465,6 +2510,13 @@
     const totalPhotos = sorted.filter((m) => Boolean(m.imageDataUrl)).length;
     const cardsHtml = sorted.map((m) => {
       const bg = PAPER_HEX[resolveNoteTone(m)] || "#f7f4ee";
+      if (window.GlimpseFeatures?.isNoteSealed?.(m)) {
+        return `
+        <article class="card" style="background:#f5f0e6;text-align:center;padding:24px 16px;">
+          <div class="meta"><span>Week ${m.week}</span><span>${escapeHtmlText(formatLongDate(m.date))}</span></div>
+          <p style="font-style:italic;opacity:0.7;">Sealed until Dec 31, 2027</p>
+        </article>`;
+      }
       const head = m.title ? `<h3>${escapeHtmlText(m.title)}</h3>` : "";
       const body = m.text ? `<p>${escapeHtmlText(m.text).replace(/\n/g, "<br/>")}</p>` : "";
       const moodIcon = window.GlimpseFeatures?.getMoodEmoji?.(m.mood) || "";
@@ -2622,6 +2674,7 @@
           foldStyle: FOLD_STYLES.includes(m.foldStyle) ? m.foldStyle : "folded",
           imageDataUrl: typeof m.imageDataUrl === "string" ? m.imageDataUrl : null,
           mood: typeof m.mood === "string" ? m.mood : "",
+          sealed: Boolean(m.sealed),
           audioDataUrl: typeof m.audioDataUrl === "string" ? m.audioDataUrl : null,
           audioDuration: Number(m.audioDuration) || 0,
           createdAt: Number(m.createdAt) || Date.now(),
@@ -3516,6 +3569,27 @@
     setTimeout(() => checkForAppUpdate({ manual: false }), 700);
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) checkForAppUpdate({ manual: false });
+    });
+  }
+
+  // Wire per-note seal button inside Reader header
+  const readerSealBtn = document.getElementById("reader-seal-btn");
+  if (readerSealBtn) {
+    readerSealBtn.addEventListener("click", async () => {
+      const mem = activeReaderList[activeReaderIndex];
+      if (!mem) return;
+      if (!window.confirm("Lock this memory until Dec 31, 2027? It will stay sealed in your jar until the end of the year.")) return;
+      try {
+        const updated = await putMemory({ ...mem, sealed: true, updatedAt: Date.now() });
+        const mIdx = memories.findIndex((x) => x.id === updated.id);
+        if (mIdx >= 0) memories[mIdx] = updated;
+        activeReaderList[activeReaderIndex] = updated;
+        closeReader();
+        if (!els.jarDrawer.classList.contains("hidden")) renderDrawer();
+        showToast("Note sealed until Dec 31, 2027.");
+      } catch {
+        showToast("Couldn't seal note. Please try again.");
+      }
     });
   }
 

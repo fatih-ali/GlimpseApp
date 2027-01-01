@@ -47,6 +47,7 @@ class MemoryStore(private val context: Context) :
                 mood TEXT NOT NULL DEFAULT '',
                 audio_file TEXT,
                 audio_duration INTEGER NOT NULL DEFAULT 0,
+                sealed INTEGER NOT NULL DEFAULT 0,
                 created_at INTEGER NOT NULL,
                 updated_at INTEGER NOT NULL,
                 seed INTEGER NOT NULL
@@ -65,6 +66,9 @@ class MemoryStore(private val context: Context) :
             try { db.execSQL("ALTER TABLE $TABLE_MEMORIES ADD COLUMN audio_file TEXT") } catch (_: Exception) {}
             try { db.execSQL("ALTER TABLE $TABLE_MEMORIES ADD COLUMN audio_duration INTEGER NOT NULL DEFAULT 0") } catch (_: Exception) {}
         }
+        if (oldVersion < 3) {
+            try { db.execSQL("ALTER TABLE $TABLE_MEMORIES ADD COLUMN sealed INTEGER NOT NULL DEFAULT 0") } catch (_: Exception) {}
+        }
     }
 
     @Synchronized
@@ -73,7 +77,7 @@ class MemoryStore(private val context: Context) :
         val db = readableDatabase
         db.rawQuery(
             """
-            SELECT id, week, date, title, text, paper_tone, fold_style, image_file, mood, audio_file, audio_duration, created_at, updated_at, seed
+            SELECT id, week, date, title, text, paper_tone, fold_style, image_file, mood, audio_file, audio_duration, sealed, created_at, updated_at, seed
             FROM $TABLE_MEMORIES
             ORDER BY week ASC, created_at ASC
             """.trimIndent(),
@@ -84,6 +88,7 @@ class MemoryStore(private val context: Context) :
                 val mood = if (c.isNull(8)) "" else c.getString(8) ?: ""
                 val audioFile = if (c.isNull(9)) null else c.getString(9)?.takeIf { it.isNotBlank() }
                 val audioDur = if (c.isNull(10)) 0 else c.getInt(10)
+                val isSealed = !c.isNull(11) && c.getInt(11) != 0
                 val obj = JSONObject().apply {
                     put("id", c.getString(0))
                     put("week", c.getInt(1))
@@ -105,9 +110,10 @@ class MemoryStore(private val context: Context) :
                         put("audioDataUrl", JSONObject.NULL)
                         put("audioDuration", 0)
                     }
-                    put("createdAt", c.getLong(11))
-                    put("updatedAt", c.getLong(12))
-                    put("seed", c.getInt(13))
+                    put("sealed", isSealed)
+                    put("createdAt", c.getLong(12))
+                    put("updatedAt", c.getLong(13))
+                    put("seed", c.getInt(14))
                 }
                 arr.put(obj)
             }
@@ -129,6 +135,7 @@ class MemoryStore(private val context: Context) :
         val foldStyle = obj.optString("foldStyle", "folded").ifBlank { "folded" }
         val mood = if (obj.isNull("mood")) "" else obj.optString("mood", "")
         val audioDuration = obj.optInt("audioDuration", 0).coerceIn(0, 60)
+        val isSealed = obj.optBoolean("sealed", false)
         val createdAt = obj.optLong("createdAt", System.currentTimeMillis())
         val updatedAt = obj.optLong("updatedAt", System.currentTimeMillis())
         val seed = obj.optInt("seed", 1)
@@ -195,6 +202,7 @@ class MemoryStore(private val context: Context) :
             put("mood", mood)
             if (nextAudioFile != null) put("audio_file", nextAudioFile) else putNull("audio_file")
             put("audio_duration", if (nextAudioFile != null) audioDuration else 0)
+            put("sealed", if (isSealed) 1 else 0)
             put("created_at", createdAt)
             put("updated_at", updatedAt)
             put("seed", seed)
@@ -224,6 +232,7 @@ class MemoryStore(private val context: Context) :
                 put("audioDataUrl", JSONObject.NULL)
                 put("audioDuration", 0)
             }
+            put("sealed", isSealed)
             put("createdAt", createdAt)
             put("updatedAt", updatedAt)
             put("seed", seed)
@@ -448,7 +457,7 @@ class MemoryStore(private val context: Context) :
 
     companion object {
         const val DB_NAME = "glimpse_memories.db"
-        const val DB_VERSION = 2
+        const val DB_VERSION = 3
         const val TABLE_MEMORIES = "memories"
         const val MEDIA_DIR_NAME = "memories_media"
         const val MEDIA_URL_PREFIX = "${LocalAssetHandler.APP_ORIGIN}/media/"

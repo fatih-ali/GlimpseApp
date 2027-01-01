@@ -263,16 +263,24 @@
           </div>
         </div>
 
-        <!-- Subtle optional 1-tap mood stamp row -->
-        <div class="mood-strip" id="composer-mood-row" role="group" aria-label="Mood stamp (optional)">
-          <span class="mood-strip-label">Mood</span>
-          <div class="mood-pills">
-            <button type="button" class="mood-pill" data-mood="sun" title="Bright" aria-label="Bright mood" aria-pressed="false">☀️</button>
-            <button type="button" class="mood-pill" data-mood="warm" title="Warm" aria-label="Warm mood" aria-pressed="false">💛</button>
-            <button type="button" class="mood-pill" data-mood="calm" title="Calm" aria-label="Calm mood" aria-pressed="false">☕</button>
-            <button type="button" class="mood-pill" data-mood="win" title="Big win" aria-label="Big win mood" aria-pressed="false">🎉</button>
-            <button type="button" class="mood-pill" data-mood="rain" title="Little light" aria-label="Little light mood" aria-pressed="false">🌧️</button>
+        <!-- Subtle compact row: 1-tap mood stamps + per-note seal toggle -->
+        <div class="mood-seal-row">
+          <div class="mood-strip" id="composer-mood-row" role="group" aria-label="Mood stamp (optional)">
+            <div class="mood-pills">
+              <button type="button" class="mood-pill" data-mood="sun" title="Bright" aria-label="Bright mood" aria-pressed="false">☀️</button>
+              <button type="button" class="mood-pill" data-mood="warm" title="Warm" aria-label="Warm mood" aria-pressed="false">💛</button>
+              <button type="button" class="mood-pill" data-mood="calm" title="Calm" aria-label="Calm mood" aria-pressed="false">☕</button>
+              <button type="button" class="mood-pill" data-mood="win" title="Big win" aria-label="Big win mood" aria-pressed="false">🎉</button>
+              <button type="button" class="mood-pill" data-mood="rain" title="Little light" aria-label="Little light mood" aria-pressed="false">🌧️</button>
+            </div>
           </div>
+          <button type="button" id="composer-seal-btn" class="seal-note-pill" aria-pressed="false" title="Lock this note until Dec 31, 2027">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="4" y="11" width="16" height="10" rx="2.5"></rect>
+              <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+            </svg>
+            <span id="composer-seal-label">Seal</span>
+          </button>
         </div>
 
         <!-- Composer Footer Controls -->
@@ -448,6 +456,12 @@
         </div>
 
         <div class="reader-actions">
+          <button type="button" id="reader-seal-btn" class="icon-pill" title="Seal note until Dec 31, 2027" aria-label="Seal note until Dec 31, 2027">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="4" y="11" width="16" height="10" rx="2.5"></rect>
+              <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+            </svg>
+          </button>
           <button type="button" id="reader-edit-btn" class="icon-pill" title="Edit memory" aria-label="Edit memory">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 20h9"></path>
@@ -628,14 +642,6 @@
       <div class="settings-group">
         <span class="settings-label">Preferences</span>
         <div class="settings-toggle-list">
-          <label class="settings-toggle-row">
-            <span class="settings-toggle-copy">
-              <strong>Year Locked mode</strong>
-              <span>Seal notes until Dec 31, 2027</span>
-            </span>
-            <input type="checkbox" id="setting-year-lock-toggle" class="ios-switch" />
-          </label>
-
           <label class="settings-toggle-row">
             <span class="settings-toggle-copy">
               <strong>Weekly reminder</strong>
@@ -841,15 +847,15 @@
     <img id="lightbox-img" src="" alt="Full resolution memory photo" />
   </div>
 
-  <!-- Year Locked Keepsake Seal Modal -->
+  <!-- Per-Note Sealed Keepsake Modal (shown when tapping a note locked until Dec 31, 2027) -->
   <div class="modal-backdrop hidden" id="seal-modal" role="dialog" aria-modal="true" aria-labelledby="seal-title">
     <div class="seal-card">
       <div class="seal-wax" aria-hidden="true">27</div>
       <h2 class="seal-title" id="seal-title">Sealed until Dec 31, 2027</h2>
-      <p class="seal-sub" id="seal-memory-count">0 memories sealed inside</p>
+      <p class="seal-sub" id="seal-memory-count">This memory opens at the end of 2027</p>
       <span class="seal-days-pill" id="seal-days-left">364 days left</span>
       <button type="button" id="seal-keep-btn" class="editorial-btn editorial-btn-dark seal-primary-btn">Keep sealed</button>
-      <button type="button" id="seal-peek-btn" class="seal-peek-link">Peek inside anyway</button>
+      <button type="button" id="seal-peek-btn" class="seal-peek-link">Unseal note early</button>
     </div>
   </div>
 
@@ -932,5 +938,4 @@
   </script>
 </body>
 </html>
-
 

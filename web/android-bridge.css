@@ -3996,3 +3996,166 @@ body[data-style-mode="tint"] {
 .lock-keypad #lock-bio-btn { grid-column: 1; grid-row: 4; }
 .lock-keypad button[data-key="0"] { grid-column: 2; grid-row: 4; }
 .lock-keypad button[data-key="back"] { grid-column: 3; grid-row: 4; }
+
+
+/* =========================================================================
+   Glimpse v1.2.0: Concise Sleek Composer & Per-Note Wax-Sealed Cards
+   ========================================================================= */
+
+.composer-modal .note-card {
+  max-width: 340px;
+  padding: 20px 18px 16px 20px !important;
+}
+
+.composer-modal .note-header {
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+}
+
+.composer-modal .note-title-input {
+  font-size: 16px;
+  padding: 1px 0 7px;
+  margin-bottom: 8px;
+}
+
+.composer-modal .note-textarea {
+  min-height: 76px;
+  max-height: 142px;
+  font-size: 13.5px;
+  line-height: 1.54;
+  padding: 0 0 4px;
+}
+
+.mood-seal-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 2px 0;
+}
+
+.mood-seal-row .mood-strip {
+  margin-top: 0;
+  padding: 0;
+}
+
+.mood-seal-row .mood-pills {
+  gap: 5px;
+}
+
+.mood-seal-row .mood-pill {
+  width: 28px;
+  height: 28px;
+  font-size: 13px;
+}
+
+.seal-note-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(64, 52, 38, 0.20);
+  background: rgba(255, 253, 248, 0.72);
+  color: rgba(43, 36, 29, 0.78);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.seal-note-pill.active {
+  background: linear-gradient(180deg, #b8423f 0%, #8f282a 100%);
+  border-color: #7c1f22;
+  color: #fff6f0;
+  box-shadow: 0 3px 10px -4px rgba(140, 32, 34, 0.45);
+}
+
+.composer-modal .note-controls {
+  gap: 10px 8px;
+  margin-top: 8px;
+  padding-top: 10px;
+}
+
+.composer-modal #add-photo-btn,
+.composer-modal #add-voice-btn {
+  height: 30px;
+  padding: 0 11px;
+  font-size: 11px;
+}
+
+.composer-modal .tone-swatches {
+  gap: 6px;
+}
+
+.composer-modal .tone-swatch {
+  width: 20px;
+  height: 20px;
+}
+
+.composer-modal .note-submit-row {
+  margin-top: 11px;
+}
+
+.composer-modal .put-in-jar-btn {
+  padding: 11px 18px;
+  font-size: 13px;
+}
+
+/* Sealed wax-envelope masonry card & calendar slide */
+.sealed-pin-card {
+  min-height: 132px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.sealed-pin-body,
+.week-slide-sealed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  padding: 10px 6px 6px;
+}
+
+.sealed-pin-wax {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 34% 30%, #cc5450 0%, #9b2c2c 62%, #6e1b1d 100%);
+  color: #fdf2e9;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 16px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 5px 12px -4px rgba(120, 28, 30, 0.50), inset 0 1px 1.5px rgba(255, 220, 210, 0.35);
+}
+
+.sealed-cal-wax {
+  width: 34px;
+  height: 34px;
+  font-size: 14px;
+}
+
+.sealed-pin-label {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 12px;
+  line-height: 1.25;
+  color: rgba(43, 36, 29, 0.68);
+}
+
+.reader-actions #reader-seal-btn {
+  color: #8f2d2e;
+}
