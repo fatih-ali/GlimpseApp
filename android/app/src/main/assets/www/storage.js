@@ -133,9 +133,19 @@ function loadSettings() {
   }
   const savedName = typeof local.ownerName === "string" ? local.ownerName.trim() : "";
   const isOldDefault = !savedName || savedName === "My 2027 jar" || savedName === "My jar" || savedName === "My Grateful Jar";
+  const savedTag = typeof local.tagText === "string" ? local.tagText.trim() : "";
   return {
     ownerName: isOldDefault ? "Glimpse" : savedName,
     soundEnabled: local.soundEnabled !== false,
+    tagText: savedTag || "2027 MEMORIES",
+    yearLocked: Boolean(local.yearLocked),
+    reminderEnabled: Boolean(local.reminderEnabled),
+    reminderDay: Number.isInteger(local.reminderDay) ? Math.max(0, Math.min(6, local.reminderDay)) : 0,
+    reminderHour: Number.isInteger(local.reminderHour) ? Math.max(0, Math.min(23, local.reminderHour)) : 20,
+    reminderMinute: Number.isInteger(local.reminderMinute) ? Math.max(0, Math.min(59, local.reminderMinute)) : 0,
+    pinHash: typeof local.pinHash === "string" ? local.pinHash : "",
+    pinSalt: typeof local.pinSalt === "string" ? local.pinSalt : "",
+    biometricEnabled: Boolean(local.biometricEnabled),
   };
 }
 
@@ -229,14 +239,19 @@ async function getStorageStats() {
   const items = await getAllMemories();
   let bytes = 0;
   let photoCount = 0;
+  let voiceCount = 0;
   for (const m of items) {
     bytes += (m.title?.length || 0) + (m.text?.length || 0) + 120;
     if (m.imageDataUrl) {
       photoCount++;
       bytes += Math.round(m.imageDataUrl.length * 0.75);
     }
+    if (m.audioDataUrl) {
+      voiceCount++;
+      bytes += Math.round(m.audioDataUrl.length * 0.75);
+    }
   }
-  return { count: items.length, photoCount, bytes, engine: "indexeddb" };
+  return { count: items.length, photoCount, voiceCount, bytes, engine: "indexeddb" };
 }
 
 function resolveExportDataUrl(imageUrl) {

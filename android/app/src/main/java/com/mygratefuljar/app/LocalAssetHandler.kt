@@ -31,7 +31,7 @@ object LocalAssetHandler {
 
         val rawPath = request.url.path ?: "/"
         if (rawPath.startsWith("/media/") && filesDir != null) {
-            return handleMediaFile(filesDir, rawPath.removePrefix("/media/"))
+            return handleMediaFile(filesDir, rawPath.removePrefix("/media/"), request)
         }
         if (rawPath == "/favicon.ico") {
             return WebResourceResponse(
@@ -85,15 +85,39 @@ object LocalAssetHandler {
         )
     }
 
-    private fun handleMediaFile(filesDir: File, rawFileName: String): WebResourceResponse {
+    private fun handleMediaFile(filesDir: File, rawFileName: String, request: WebResourceRequest): WebResourceResponse {
         val safeName = MemoryStore.sanitizeFileName(rawFileName)
         if (safeName.isEmpty()) return notFound()
         val mediaFile = File(File(filesDir, MemoryStore.MEDIA_DIR_NAME), safeName)
         if (!mediaFile.exists() || !mediaFile.isFile) return notFound()
 
         val mimeType = mimeTypeFor(safeName)
+        val rangeHeader = request.requestHeaders?.entries
+            ?.firstOrNull { it.key.equals("Range", ignoreCase = true) }
+            ?.value
+
+        if (rangeHeader != null && mimeType.startsWith("audio/")) {
+            return try {
+                val bytes = mediaFile.readBytes()
+                handleRangeRequest(bytes, mimeType, rangeHeader, "private, max-age=86400")
+                    ?: WebResourceResponse(
+                        mimeType, null, 200, "OK",
+                        baseHeaders("private, max-age=86400").apply {
+                            put("Content-Length", bytes.size.toString())
+                            put("Accept-Ranges", "bytes")
+                        },
+                        ByteArrayInputStream(bytes)
+                    )
+            } catch (_: IOException) {
+                notFound()
+            }
+        }
+
         val headers = baseHeaders("private, max-age=86400").apply {
             put("Content-Length", mediaFile.length().toString())
+            if (mimeType.startsWith("audio/")) {
+                put("Accept-Ranges", "bytes")
+            }
         }
         return try {
             WebResourceResponse(
@@ -194,7 +218,10 @@ object LocalAssetHandler {
             "json" -> "application/json"
             "mp3" -> "audio/mpeg"
             "wav" -> "audio/wav"
-            "ogg" -> "audio/ogg"
+            "ogg", "opus" -> "audio/ogg"
+            "webm" -> "audio/webm"
+            "m4a", "mp4" -> "audio/mp4"
+            "aac" -> "audio/aac"
             "woff2" -> "font/woff2"
             "woff" -> "font/woff"
             "ttf" -> "font/ttf"

@@ -558,6 +558,10 @@
   function applySettingsUI() {
     els.ownerNameText.textContent = settings.ownerName;
     els.settingsOwnerInput.value = settings.ownerName;
+    if (jarScene && typeof jarScene.setTagText === "function") {
+      jarScene.setTagText(settings.tagText || "2027 MEMORIES");
+    }
+    window.GlimpseFeatures?.onTagSynced?.();
     sound.setEnabled(settings.soundEnabled);
     els.soundToggle.setAttribute("aria-pressed", String(settings.soundEnabled));
     els.soundOnIcon.classList.toggle("hidden", !settings.soundEnabled);
@@ -852,13 +856,14 @@
     if (isAnimatingDrop) return;
     const title = els.noteTitle.value.trim();
     const text = els.noteText.value.trim();
+    const extras = window.GlimpseFeatures?.getComposerExtras?.() || { mood: "", audioDataUrl: null, audioDuration: 0 };
 
-    if (!text && !attachedImageUrl) {
+    if (!text && !attachedImageUrl && !extras.audioDataUrl) {
       els.noteCard.classList.remove("shake-gentle");
       void els.noteCard.offsetWidth;
       els.noteCard.classList.add("shake-gentle");
       els.noteText.focus();
-      showToast("Write a short memory or attach a photo first.");
+      showToast("Write a short memory, attach a photo, or record a voice note first.");
       return;
     }
 
@@ -874,6 +879,9 @@
       paperTone: selectedTone,
       foldStyle: FOLD_STYLES[Math.floor(Math.random() * FOLD_STYLES.length)],
       imageDataUrl: attachedImageUrl,
+      mood: extras.mood || "",
+      audioDataUrl: extras.audioDataUrl || null,
+      audioDuration: extras.audioDataUrl ? (extras.audioDuration || 0) : 0,
       createdAt: now,
       updatedAt: now,
       seed: Math.floor(Math.random() * 100000),
@@ -893,6 +901,7 @@
       els.noteText.value = "";
       els.charCounter.textContent = "0 / 1200";
       clearComposerPhoto();
+      window.GlimpseFeatures?.resetComposerExtras?.();
       syncComposerToToday(true);
       window.MemoryJar?.resetComposerHeight?.();
 
@@ -1015,7 +1024,9 @@
 
         const badge = document.createElement("span");
         badge.className = "pin-photo-badge";
-        badge.textContent = isPhotoOnly ? `W${mem.week} · ${shortDate}` : `W${mem.week}`;
+        const pMood = window.GlimpseFeatures?.getMoodEmoji?.(mem.mood) || "";
+        const pVoice = mem.audioDataUrl ? " · 🎙" : "";
+        badge.textContent = (isPhotoOnly ? `W${mem.week} · ${shortDate}` : `W${mem.week}`) + (pMood ? ` ${pMood}` : "") + pVoice;
         photoWrap.appendChild(badge);
 
         const img = document.createElement("img");
@@ -1058,7 +1069,9 @@
       } else {
         const meta = document.createElement("div");
         meta.className = "slip-meta";
-        meta.innerHTML = `<span class="slip-week">Week ${mem.week}</span><span class="pin-meta-date">${shortDate}</span>`;
+        const tMood = window.GlimpseFeatures?.getMoodEmoji?.(mem.mood) || "";
+        const tVoice = mem.audioDataUrl ? " 🎙" : "";
+        meta.innerHTML = `<span class="slip-week">Week ${mem.week}${tMood ? ` ${tMood}` : ""}${tVoice}</span><span class="pin-meta-date">${shortDate}</span>`;
         card.appendChild(meta);
 
         // Show heading only (or compact fallback label for untitled notes); full text opens on tap!
@@ -1066,7 +1079,7 @@
         body.className = "pin-body";
         const h = document.createElement("h3");
         h.className = hasTitle ? "slip-title pin-heading-only" : "slip-title pin-untitled-fallback";
-        h.textContent = hasTitle ? title : text;
+        h.textContent = hasTitle ? title : (text || (mem.audioDataUrl ? "Voice memory" : ""));
         body.appendChild(h);
         card.appendChild(body);
       }
@@ -1570,6 +1583,10 @@
   let drawerOpenedAt = 0;
 
   function openDrawer() {
+    if (window.GlimpseFeatures?.shouldSealJar?.()) {
+      window.GlimpseFeatures.openSealModal(memories.length);
+      return;
+    }
     if (pendingShakeRevealTimer) {
       clearTimeout(pendingShakeRevealTimer);
       pendingShakeRevealTimer = null;
@@ -1624,6 +1641,7 @@
   }
 
   function closeReader() {
+    window.GlimpseFeatures?.stopActivePlayback?.();
     isReaderSwiping = false;
     resetReaderSwipeTransform();
     els.readerModal.classList.add("hidden");
@@ -1756,6 +1774,34 @@
       els.readerText.classList.add("hidden");
     }
 
+    // Mood stamp badge & voice-note player inside reader
+    window.GlimpseFeatures?.stopActivePlayback?.();
+    const moodBadge = document.getElementById("reader-mood-badge");
+    if (moodBadge) {
+      const mObj = window.GlimpseFeatures?.MOODS?.find((x) => x.id === mem.mood);
+      if (mObj) {
+        moodBadge.textContent = `${mObj.icon} ${mObj.label}`;
+        moodBadge.classList.remove("hidden");
+      } else {
+        moodBadge.textContent = "";
+        moodBadge.classList.add("hidden");
+      }
+    }
+    const rAudioWrap = document.getElementById("reader-audio-wrap");
+    const rAudioDur = document.getElementById("reader-audio-dur");
+    const rAudioPlay = document.getElementById("reader-audio-play");
+    if (rAudioWrap && rAudioPlay && rAudioDur) {
+      if (mem.audioDataUrl) {
+        const durTxt = window.GlimpseFeatures?.formatSec?.(mem.audioDuration) || "0:00";
+        rAudioDur.textContent = `Voice note · ${durTxt}`;
+        rAudioPlay.onclick = () => window.GlimpseFeatures?.toggleAudioPlayback?.(mem.audioDataUrl, rAudioPlay);
+        rAudioWrap.classList.remove("hidden");
+      } else {
+        rAudioPlay.onclick = null;
+        rAudioWrap.classList.add("hidden");
+      }
+    }
+
     els.readerIndex.textContent = `${activeReaderIndex + 1} of ${activeReaderList.length}`;
     els.readerPrevBtn.disabled = activeReaderIndex <= 0;
     els.readerNextBtn.disabled = activeReaderIndex >= activeReaderList.length - 1;
@@ -1767,6 +1813,10 @@
   // then morphs seamlessly straight into the finished Reader card (zero broken flaps or half-baked states).
   async function pickRandomMemory() {
     if (memories.length === 0 || isPickingRandom || isAnimatingDrop) return;
+    if (window.GlimpseFeatures?.shouldSealJar?.()) {
+      window.GlimpseFeatures.openSealModal(memories.length);
+      return;
+    }
     isPickingRandom = true;
 
     const idx = Math.floor(Math.random() * memories.length);
@@ -1879,6 +1929,7 @@
       sw.classList.toggle("active", active);
       sw.setAttribute("aria-checked", String(active));
     });
+    window.GlimpseFeatures?.beginEditExtras?.(mem);
 
     els.readerViewMode.classList.add("hidden");
     els.readerNav.classList.add("hidden");
@@ -1897,8 +1948,9 @@
 
     const nextText = els.editTextInput.value.trim();
     const nextPhoto = editPendingPhoto === undefined ? mem.imageDataUrl : editPendingPhoto;
-    if (!nextText && !nextPhoto) {
-      showToast("A memory needs either text or a photo.");
+    const editExtras = window.GlimpseFeatures?.getEditExtras?.(mem) || { mood: mem.mood || "", audioDataUrl: mem.audioDataUrl || null, audioDuration: mem.audioDuration || 0 };
+    if (!nextText && !nextPhoto && !editExtras.audioDataUrl) {
+      showToast("A memory needs text, a photo, or a voice note.");
       return;
     }
 
@@ -1910,6 +1962,9 @@
       date: els.editDateInput.value || mem.date,
       paperTone: editSelectedTone,
       imageDataUrl: nextPhoto,
+      mood: editExtras.mood,
+      audioDataUrl: editExtras.audioDataUrl,
+      audioDuration: editExtras.audioDuration,
       updatedAt: Date.now(),
     };
 
@@ -2389,7 +2444,8 @@
       const stats = await getStorageStats();
       const noteWord = stats.count === 1 ? "note" : "notes";
       const photoPart = stats.photoCount > 0 ? ` · ${stats.photoCount} ${stats.photoCount === 1 ? "photo" : "photos"}` : "";
-      textEl.textContent = `${stats.count} ${noteWord}${photoPart} · ${formatBytesCompact(stats.bytes)}`;
+      const voicePart = stats.voiceCount > 0 ? ` · ${stats.voiceCount} voice` : "";
+      textEl.textContent = `${stats.count} ${noteWord}${photoPart}${voicePart} · ${formatBytesCompact(stats.bytes)}`;
     } catch {
       textEl.textContent = "Auto-saved";
     }
@@ -2411,15 +2467,18 @@
       const bg = PAPER_HEX[resolveNoteTone(m)] || "#f7f4ee";
       const head = m.title ? `<h3>${escapeHtmlText(m.title)}</h3>` : "";
       const body = m.text ? `<p>${escapeHtmlText(m.text).replace(/\n/g, "<br/>")}</p>` : "";
+      const moodIcon = window.GlimpseFeatures?.getMoodEmoji?.(m.mood) || "";
+      const voiceTag = m.audioDataUrl ? `<div class="meta">🎙 Voice note (${window.GlimpseFeatures?.formatSec?.(m.audioDuration) || "0:00"})</div>` : "";
       const img = m.imageDataUrl
         ? `<figure><img src="${escapeHtmlText(m.imageDataUrl)}" alt="Week ${m.week} memory photo" /></figure>`
         : "";
       return `
         <article class="card" style="background:${bg}">
-          <div class="meta"><span>Week ${m.week}</span><span>${escapeHtmlText(formatLongDate(m.date))}</span></div>
+          <div class="meta"><span>Week ${m.week}${moodIcon ? ` ${moodIcon}` : ""}</span><span>${escapeHtmlText(formatLongDate(m.date))}</span></div>
           ${img}
           ${head}
           ${body}
+          ${voiceTag}
         </article>`;
     }).join("\n");
 
@@ -2502,6 +2561,7 @@
     els.settingsOwnerInput.value = settings.ownerName;
     els.settingsModal.classList.remove("hidden");
     document.body.style.overflow = "hidden";
+    window.GlimpseFeatures?.onSettingsOpened?.();
     refreshStorageStatsUI();
   }
 
@@ -2516,6 +2576,7 @@
     const portableMemories = memories.map((m) => ({
       ...m,
       imageDataUrl: m.imageDataUrl ? resolveExportDataUrl(m.imageDataUrl) : null,
+      audioDataUrl: m.audioDataUrl ? resolveExportDataUrl(m.audioDataUrl) : null,
     }));
     const payload = {
       app: "2027-memory-jar",
@@ -2550,7 +2611,7 @@
 
       let importedCount = 0;
       for (const m of incoming) {
-        if (!m || (!m.text && !m.imageDataUrl)) continue;
+        if (!m || (!m.text && !m.imageDataUrl && !m.audioDataUrl)) continue;
         await putMemory({
           id: m.id || `imp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
           week: Math.min(52, Math.max(1, Number(m.week) || 1)),
@@ -2560,6 +2621,9 @@
           paperTone: PAPER_HEX[m.paperTone] ? m.paperTone : NOTE_KEYS[Math.floor(Math.random() * NOTE_KEYS.length)],
           foldStyle: FOLD_STYLES.includes(m.foldStyle) ? m.foldStyle : "folded",
           imageDataUrl: typeof m.imageDataUrl === "string" ? m.imageDataUrl : null,
+          mood: typeof m.mood === "string" ? m.mood : "",
+          audioDataUrl: typeof m.audioDataUrl === "string" ? m.audioDataUrl : null,
+          audioDuration: Number(m.audioDuration) || 0,
           createdAt: Number(m.createdAt) || Date.now(),
           updatedAt: Number(m.updatedAt) || Date.now(),
           seed: Number(m.seed) || Math.floor(Math.random() * 100000),
@@ -2567,8 +2631,11 @@
         importedCount++;
       }
 
-      if (parsed.settings?.ownerName) {
-        settings = saveSettings({ ownerName: parsed.settings.ownerName });
+      if (parsed.settings?.ownerName || parsed.settings?.tagText) {
+        const nextSet = {};
+        if (parsed.settings.ownerName) nextSet.ownerName = parsed.settings.ownerName;
+        if (parsed.settings.tagText) nextSet.tagText = parsed.settings.tagText;
+        settings = saveSettings(nextSet);
         applySettingsUI();
       }
 
@@ -3290,6 +3357,7 @@
     return true;
   };
   window.MemoryJar.handleBack = () => {
+    if (window.GlimpseFeatures?.handleBack?.()) return true;
     if (els.guideModal && !els.guideModal.classList.contains("hidden")) {
       closeGuide();
       return true;

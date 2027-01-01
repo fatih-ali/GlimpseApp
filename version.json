@@ -1,9 +1,9 @@
 {
-  "versionCode": 2,
-  "versionName": "1.0.1",
-  "releasedAt": "2026-12-31",
-  "notes": "Fixed overlapping jar hint text on desktop/computers and refined the frosted desktop hover pill.",
-  "androidApkUrl": "https://github.com/fatih-ali/GlimpseApp/releases/download/v1.0.1/Glimpse-2027.apk",
-  "iosIpaUrl": "https://github.com/fatih-ali/GlimpseApp/releases/download/v1.0.1/Glimpse-iOS-unsigned.ipa",
+  "versionCode": 3,
+  "versionName": "1.1.0",
+  "releasedAt": "2027-01-01",
+  "notes": "Weekly gentle reminders, Year Locked mode, mood stamps, 15s voice notes, custom hanging tag text, PIN/fingerprint lock & cozy winter seasonal props!",
+  "androidApkUrl": "https://github.com/fatih-ali/GlimpseApp/releases/download/v1.1.0/Glimpse-2027.apk",
+  "iosIpaUrl": "https://github.com/fatih-ali/GlimpseApp/releases/download/v1.1.0/Glimpse-iOS-unsigned.ipa",
   "releaseUrl": "https://github.com/fatih-ali/GlimpseApp/releases/latest"
 }

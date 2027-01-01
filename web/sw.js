@@ -1,7 +1,7 @@
 // Glimpse 2027 — Offline-ready Service Worker (Web / iPhone Home Screen App)
 // Network-first for HTML/CSS/JS so Render pushes update immediately when online;
 // cache-first for static fonts/audio/icon so launches stay instant offline.
-const CACHE_NAME = "glimpse-web-v3";
+const CACHE_NAME = "glimpse-web-v4";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -9,6 +9,7 @@ const CORE_ASSETS = [
   "./android-bridge.css",
   "./android-bridge.js",
   "./web-shake.js",
+  "./features.js",
   "./app.js",
   "./jar-canvas.js",
   "./sound.js",

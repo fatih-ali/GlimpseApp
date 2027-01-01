@@ -44,6 +44,9 @@ class MemoryStore(private val context: Context) :
                 paper_tone TEXT NOT NULL,
                 fold_style TEXT NOT NULL,
                 image_file TEXT,
+                mood TEXT NOT NULL DEFAULT '',
+                audio_file TEXT,
+                audio_duration INTEGER NOT NULL DEFAULT 0,
                 created_at INTEGER NOT NULL,
                 updated_at INTEGER NOT NULL,
                 seed INTEGER NOT NULL
@@ -57,6 +60,11 @@ class MemoryStore(private val context: Context) :
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         onCreate(db)
+        if (oldVersion < 2) {
+            try { db.execSQL("ALTER TABLE $TABLE_MEMORIES ADD COLUMN mood TEXT NOT NULL DEFAULT ''") } catch (_: Exception) {}
+            try { db.execSQL("ALTER TABLE $TABLE_MEMORIES ADD COLUMN audio_file TEXT") } catch (_: Exception) {}
+            try { db.execSQL("ALTER TABLE $TABLE_MEMORIES ADD COLUMN audio_duration INTEGER NOT NULL DEFAULT 0") } catch (_: Exception) {}
+        }
     }
 
     @Synchronized
@@ -65,7 +73,7 @@ class MemoryStore(private val context: Context) :
         val db = readableDatabase
         db.rawQuery(
             """
-            SELECT id, week, date, title, text, paper_tone, fold_style, image_file, created_at, updated_at, seed
+            SELECT id, week, date, title, text, paper_tone, fold_style, image_file, mood, audio_file, audio_duration, created_at, updated_at, seed
             FROM $TABLE_MEMORIES
             ORDER BY week ASC, created_at ASC
             """.trimIndent(),
@@ -73,6 +81,9 @@ class MemoryStore(private val context: Context) :
         ).use { c ->
             while (c.moveToNext()) {
                 val imageFile = if (c.isNull(7)) null else c.getString(7)?.takeIf { it.isNotBlank() }
+                val mood = if (c.isNull(8)) "" else c.getString(8) ?: ""
+                val audioFile = if (c.isNull(9)) null else c.getString(9)?.takeIf { it.isNotBlank() }
+                val audioDur = if (c.isNull(10)) 0 else c.getInt(10)
                 val obj = JSONObject().apply {
                     put("id", c.getString(0))
                     put("week", c.getInt(1))
@@ -86,9 +97,17 @@ class MemoryStore(private val context: Context) :
                     } else {
                         put("imageDataUrl", JSONObject.NULL)
                     }
-                    put("createdAt", c.getLong(8))
-                    put("updatedAt", c.getLong(9))
-                    put("seed", c.getInt(10))
+                    put("mood", mood)
+                    if (audioFile != null && File(mediaDir, sanitizeFileName(audioFile)).exists()) {
+                        put("audioDataUrl", "$MEDIA_URL_PREFIX${sanitizeFileName(audioFile)}")
+                        put("audioDuration", audioDur)
+                    } else {
+                        put("audioDataUrl", JSONObject.NULL)
+                        put("audioDuration", 0)
+                    }
+                    put("createdAt", c.getLong(11))
+                    put("updatedAt", c.getLong(12))
+                    put("seed", c.getInt(13))
                 }
                 arr.put(obj)
             }
@@ -108,12 +127,14 @@ class MemoryStore(private val context: Context) :
         val text = obj.optString("text", "")
         val paperTone = obj.optString("paperTone", "alabaster").ifBlank { "alabaster" }
         val foldStyle = obj.optString("foldStyle", "folded").ifBlank { "folded" }
+        val mood = if (obj.isNull("mood")) "" else obj.optString("mood", "")
+        val audioDuration = obj.optInt("audioDuration", 0).coerceIn(0, 60)
         val createdAt = obj.optLong("createdAt", System.currentTimeMillis())
         val updatedAt = obj.optLong("updatedAt", System.currentTimeMillis())
         val seed = obj.optInt("seed", 1)
 
         val incomingImg = if (obj.isNull("imageDataUrl")) null else obj.optString("imageDataUrl", "").takeIf { it.isNotBlank() }
-        val existingImgFile = findImageFileForId(id)
+        val existingImgFile = findMediaColumnForId(id, "image_file")
 
         val nextImgFile: String? = when {
             incomingImg == null -> {
@@ -137,6 +158,31 @@ class MemoryStore(private val context: Context) :
             else -> existingImgFile
         }
 
+        val incomingAudio = if (obj.isNull("audioDataUrl")) null else obj.optString("audioDataUrl", "").takeIf { it.isNotBlank() }
+        val existingAudioFile = findMediaColumnForId(id, "audio_file")
+
+        val nextAudioFile: String? = when {
+            incomingAudio == null -> {
+                if (existingAudioFile != null) deleteMediaFileQuietly(existingAudioFile)
+                null
+            }
+            incomingAudio.startsWith(MEDIA_URL_PREFIX) -> {
+                val kept = sanitizeFileName(incomingAudio.removePrefix(MEDIA_URL_PREFIX))
+                if (existingAudioFile != null && existingAudioFile != kept) {
+                    deleteMediaFileQuietly(existingAudioFile)
+                }
+                if (File(mediaDir, kept).exists()) kept else null
+            }
+            incomingAudio.startsWith("data:audio/") -> {
+                val saved = saveAudioFromDataUrl(id, incomingAudio)
+                if (saved != null && existingAudioFile != null && existingAudioFile != saved) {
+                    deleteMediaFileQuietly(existingAudioFile)
+                }
+                saved ?: existingAudioFile
+            }
+            else -> existingAudioFile
+        }
+
         val values = ContentValues().apply {
             put("id", id)
             put("week", week)
@@ -146,6 +192,9 @@ class MemoryStore(private val context: Context) :
             put("paper_tone", paperTone)
             put("fold_style", foldStyle)
             if (nextImgFile != null) put("image_file", nextImgFile) else putNull("image_file")
+            put("mood", mood)
+            if (nextAudioFile != null) put("audio_file", nextAudioFile) else putNull("audio_file")
+            put("audio_duration", if (nextAudioFile != null) audioDuration else 0)
             put("created_at", createdAt)
             put("updated_at", updatedAt)
             put("seed", seed)
@@ -167,6 +216,14 @@ class MemoryStore(private val context: Context) :
             put("paperTone", paperTone)
             put("foldStyle", foldStyle)
             if (nextImgFile != null) put("imageDataUrl", "$MEDIA_URL_PREFIX$nextImgFile") else put("imageDataUrl", JSONObject.NULL)
+            put("mood", mood)
+            if (nextAudioFile != null) {
+                put("audioDataUrl", "$MEDIA_URL_PREFIX$nextAudioFile")
+                put("audioDuration", audioDuration)
+            } else {
+                put("audioDataUrl", JSONObject.NULL)
+                put("audioDuration", 0)
+            }
             put("createdAt", createdAt)
             put("updatedAt", updatedAt)
             put("seed", seed)
@@ -175,9 +232,11 @@ class MemoryStore(private val context: Context) :
 
     @Synchronized
     fun deleteMemory(id: String): Boolean {
-        val existingImg = findImageFileForId(id)
+        val existingImg = findMediaColumnForId(id, "image_file")
+        val existingAudio = findMediaColumnForId(id, "audio_file")
         val removed = writableDatabase.delete(TABLE_MEMORIES, "id = ?", arrayOf(id)) > 0
         if (existingImg != null) deleteMediaFileQuietly(existingImg)
+        if (existingAudio != null) deleteMediaFileQuietly(existingAudio)
         return removed
     }
 
@@ -194,10 +253,15 @@ class MemoryStore(private val context: Context) :
     fun getStorageStatsJson(): String {
         var count = 0
         var photoCount = 0
-        readableDatabase.rawQuery("SELECT COUNT(*), SUM(CASE WHEN image_file IS NOT NULL AND image_file != '' THEN 1 ELSE 0 END) FROM $TABLE_MEMORIES", null).use { c ->
+        var voiceCount = 0
+        readableDatabase.rawQuery(
+            "SELECT COUNT(*), SUM(CASE WHEN image_file IS NOT NULL AND image_file != '' THEN 1 ELSE 0 END), SUM(CASE WHEN audio_file IS NOT NULL AND audio_file != '' THEN 1 ELSE 0 END) FROM $TABLE_MEMORIES",
+            null
+        ).use { c ->
             if (c.moveToFirst()) {
                 count = c.getInt(0)
                 photoCount = if (c.isNull(1)) 0 else c.getInt(1)
+                voiceCount = if (c.isNull(2)) 0 else c.getInt(2)
             }
         }
         var totalBytes = 0L
@@ -207,6 +271,7 @@ class MemoryStore(private val context: Context) :
         return JSONObject().apply {
             put("count", count)
             put("photoCount", photoCount)
+            put("voiceCount", voiceCount)
             put("bytes", totalBytes)
             put("engine", "sqlite")
         }.toString()
@@ -220,7 +285,16 @@ class MemoryStore(private val context: Context) :
         if (!file.exists() || !file.isFile) return ""
         return try {
             val bytes = file.readBytes()
-            val mime = if (name.endsWith(".webp", ignoreCase = true)) "image/webp" else "image/jpeg"
+            val lower = name.lowercase()
+            val mime = when {
+                lower.endsWith(".webp") -> "image/webp"
+                lower.endsWith(".png") -> "image/png"
+                lower.endsWith(".webm") -> "audio/webm"
+                lower.endsWith(".m4a") -> "audio/mp4"
+                lower.endsWith(".ogg") || lower.endsWith(".opus") -> "audio/ogg"
+                lower.endsWith(".mp3") -> "audio/mpeg"
+                else -> "image/jpeg"
+            }
             "data:$mime;base64,${Base64.encodeToString(bytes, Base64.NO_WRAP)}"
         } catch (_: IOException) {
             ""
@@ -229,9 +303,17 @@ class MemoryStore(private val context: Context) :
 
     fun loadSettingsJson(): String {
         val obj = JSONObject()
-        val owner = prefs.getString("ownerName", null)
-        if (!owner.isNullOrBlank()) obj.put("ownerName", owner)
+        prefs.getString("ownerName", null)?.takeIf { it.isNotBlank() }?.let { obj.put("ownerName", it) }
         if (prefs.contains("soundEnabled")) obj.put("soundEnabled", prefs.getBoolean("soundEnabled", true))
+        prefs.getString("tagText", null)?.takeIf { it.isNotBlank() }?.let { obj.put("tagText", it) }
+        if (prefs.contains("yearLocked")) obj.put("yearLocked", prefs.getBoolean("yearLocked", false))
+        if (prefs.contains("reminderEnabled")) obj.put("reminderEnabled", prefs.getBoolean("reminderEnabled", false))
+        if (prefs.contains("reminderDay")) obj.put("reminderDay", prefs.getInt("reminderDay", 0))
+        if (prefs.contains("reminderHour")) obj.put("reminderHour", prefs.getInt("reminderHour", 20))
+        if (prefs.contains("reminderMinute")) obj.put("reminderMinute", prefs.getInt("reminderMinute", 0))
+        prefs.getString("pinHash", null)?.let { obj.put("pinHash", it) }
+        prefs.getString("pinSalt", null)?.let { obj.put("pinSalt", it) }
+        if (prefs.contains("biometricEnabled")) obj.put("biometricEnabled", prefs.getBoolean("biometricEnabled", false))
         return obj.toString()
     }
 
@@ -245,19 +327,65 @@ class MemoryStore(private val context: Context) :
             if (obj.has("soundEnabled")) {
                 editor.putBoolean("soundEnabled", obj.optBoolean("soundEnabled", true))
             }
+            if (obj.has("tagText") && !obj.isNull("tagText")) {
+                editor.putString("tagText", obj.optString("tagText", "2027 MEMORIES").trim().take(20))
+            }
+            if (obj.has("yearLocked")) {
+                editor.putBoolean("yearLocked", obj.optBoolean("yearLocked", false))
+            }
+            if (obj.has("reminderEnabled")) {
+                editor.putBoolean("reminderEnabled", obj.optBoolean("reminderEnabled", false))
+            }
+            if (obj.has("reminderDay")) editor.putInt("reminderDay", obj.optInt("reminderDay", 0).coerceIn(0, 6))
+            if (obj.has("reminderHour")) editor.putInt("reminderHour", obj.optInt("reminderHour", 20).coerceIn(0, 23))
+            if (obj.has("reminderMinute")) editor.putInt("reminderMinute", obj.optInt("reminderMinute", 0).coerceIn(0, 59))
+            if (obj.has("pinHash") && !obj.isNull("pinHash")) editor.putString("pinHash", obj.optString("pinHash", ""))
+            if (obj.has("pinSalt") && !obj.isNull("pinSalt")) editor.putString("pinSalt", obj.optString("pinSalt", ""))
+            if (obj.has("biometricEnabled")) editor.putBoolean("biometricEnabled", obj.optBoolean("biometricEnabled", false))
             editor.apply()
         } catch (_: Exception) {
             // ignore malformed JSON
         }
     }
 
-    private fun findImageFileForId(id: String): String? {
-        readableDatabase.rawQuery("SELECT image_file FROM $TABLE_MEMORIES WHERE id = ? LIMIT 1", arrayOf(id)).use { c ->
+    private fun findMediaColumnForId(id: String, column: String): String? {
+        val safeCol = if (column == "audio_file") "audio_file" else "image_file"
+        readableDatabase.rawQuery("SELECT $safeCol FROM $TABLE_MEMORIES WHERE id = ? LIMIT 1", arrayOf(id)).use { c ->
             if (c.moveToFirst() && !c.isNull(0)) {
                 return c.getString(0)?.takeIf { it.isNotBlank() }?.let(::sanitizeFileName)
             }
         }
         return null
+    }
+
+    private fun saveAudioFromDataUrl(id: String, dataUrl: String): String? {
+        val commaIdx = dataUrl.indexOf(',')
+        if (commaIdx <= 0) return null
+        val header = dataUrl.substring(0, commaIdx).lowercase()
+        val b64 = dataUrl.substring(commaIdx + 1)
+        val rawBytes = try {
+            Base64.decode(b64, Base64.DEFAULT)
+        } catch (_: IllegalArgumentException) {
+            return null
+        }
+        if (rawBytes.isEmpty() || rawBytes.size > 4_000_000) return null
+
+        val ext = when {
+            header.contains("audio/mp4") || header.contains("m4a") || header.contains("aac") -> "m4a"
+            header.contains("audio/ogg") || header.contains("opus") -> "ogg"
+            header.contains("audio/mpeg") || header.contains("mp3") -> "mp3"
+            else -> "webm"
+        }
+        val safeId = id.replace(Regex("[^a-zA-Z0-9_-]"), "").ifEmpty { "m" }
+        val fileName = "${safeId}-voice-${System.currentTimeMillis()}.$ext"
+        val outFile = File(mediaDir, fileName)
+        return try {
+            FileOutputStream(outFile).use { it.write(rawBytes); it.flush() }
+            fileName
+        } catch (_: IOException) {
+            try { outFile.delete() } catch (_: Exception) {}
+            null
+        }
     }
 
     private fun saveCompactWebpFromDataUrl(id: String, dataUrl: String): String? {
@@ -320,7 +448,7 @@ class MemoryStore(private val context: Context) :
 
     companion object {
         const val DB_NAME = "glimpse_memories.db"
-        const val DB_VERSION = 1
+        const val DB_VERSION = 2
         const val TABLE_MEMORIES = "memories"
         const val MEDIA_DIR_NAME = "memories_media"
         const val MEDIA_URL_PREFIX = "${LocalAssetHandler.APP_ORIGIN}/media/"

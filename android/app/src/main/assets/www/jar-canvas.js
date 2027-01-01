@@ -241,6 +241,11 @@
       this.lastDragY = 0;
       this.lastMoveTime = performance.now();
 
+      // Hanging tag label (customizable via Settings) + automatic season props
+      this.tagText = "2027 MEMORIES";
+      const mNow = new Date().getMonth();
+      this.season = (mNow >= 2 && mNow <= 4) ? "spring" : (mNow >= 5 && mNow <= 7) ? "summer" : (mNow >= 8 && mNow <= 10) ? "autumn" : "winter";
+
       // Hanging "2027" tag 3D outside-the-jar pendulum + lift + twist physics
       this.tagAngle = 0.04;
       this.tagVel = 0;
@@ -799,6 +804,11 @@
     }
 
     // ---------------- Memory Slips (3D Swirling & Reshuffling Physics) ----------------
+    setTagText(text) {
+      const cleaned = String(text || "").trim().slice(0, 20);
+      this.tagText = cleaned || "2027 MEMORIES";
+    }
+
     syncMemories(memories) {
       const existingIds = new Set(this.slips.map((s) => s.id));
       const incomingIds = new Set(memories.map((m) => m.id));
@@ -2350,6 +2360,61 @@
       };
       addPart([0, 0.30, -0.01], drawUnifiedSmoothBody);
 
+      // Cozy berry-crimson knit scarf around the cat's neck in Winter (Dec–Feb)
+      if (this.season === "winter") {
+        addPart([0, 0.50, 0.04], () => {
+          const scarfPts = [];
+          const scarfRad = [];
+          const angStart = -0.35, angEnd = Math.PI + 0.35;
+          for (let i = 0; i <= 14; i++) {
+            const u = i / 14;
+            const a = angStart + (angEnd - angStart) * u;
+            scarfPts.push([Math.cos(a) * 0.145, 0.515 - Math.sin(a) * 0.022, Math.sin(a) * 0.125]);
+            scarfRad.push(0.036 + Math.sin(u * Math.PI) * 0.012);
+          }
+          const proj = scarfPts.map((p, i) => {
+            const s = this.project(catToWorld(p[0], p[1], p[2]), cam);
+            return { x: s.x, y: s.y, r: Math.max(2.6, scarfRad[i] * S * 1.15 * cam.focal / Math.max(2, s.z)) };
+          });
+          ctx.save();
+          // Soft dark ink backing stroke for cel-shaded match
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          ctx.beginPath();
+          proj.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
+          ctx.strokeStyle = "rgba(42, 14, 16, 0.85)";
+          ctx.lineWidth = proj[7].r * 2.15;
+          ctx.stroke();
+          // Berry-crimson knit band
+          const sg = ctx.createLinearGradient(proj[0].x, proj[0].y - 6, proj[14].x, proj[14].y + 8);
+          sg.addColorStop(0.0, "#c84b49");
+          sg.addColorStop(0.5, "#a63134");
+          sg.addColorStop(1.0, "#751e22");
+          ctx.strokeStyle = sg;
+          ctx.lineWidth = proj[7].r * 1.72;
+          ctx.stroke();
+          // Cozy knit scarf highlight + hanging tail
+          ctx.save();
+          ctx.strokeStyle = "rgba(255, 214, 206, 0.30)";
+          ctx.lineWidth = Math.max(1.2, proj[7].r * 0.42);
+          ctx.setLineDash([2.5, 2.5]);
+          ctx.stroke();
+          ctx.restore();
+          const tailAnchor = this.project(catToWorld(-0.08, 0.495, 0.115), cam);
+          const tailTip = this.project(catToWorld(-0.112 + Math.sin(this.time * 1.5) * 0.008, 0.375, 0.14), cam);
+          ctx.beginPath();
+          ctx.moveTo(tailAnchor.x, tailAnchor.y);
+          ctx.lineTo(tailTip.x, tailTip.y);
+          ctx.strokeStyle = "rgba(42, 14, 16, 0.78)";
+          ctx.lineWidth = Math.max(4.6, proj[7].r * 1.28);
+          ctx.stroke();
+          ctx.strokeStyle = "#b93d3f";
+          ctx.lineWidth = Math.max(3.0, proj[7].r * 0.92);
+          ctx.stroke();
+          ctx.restore();
+        });
+      }
+
       // 3. Single graceful opaque waving arm (emerges smoothly out of right shoulder with rosy 3D toe beans!)
       const wSwing = Math.sin(this.catWavePhase) * 0.072;
       if (waveEase >= 0.03) {
@@ -3596,14 +3661,33 @@
           // Use local unit scale (~0.01 jar units per text px) so typography matches exact card size!
           const pxU = 0.0094;
           ctx.transform(ux * pxU, uy * pxU, vx * pxU, vy * pxU, pO.x, pO.y);
-          ctx.fillStyle = PAL.ink;
-          ctx.font = 'italic 500 13.5px "Newsreader", Georgia, serif';
+          const rawTag = (this.tagText || "2027 MEMORIES").trim();
+          const words = rawTag.split(/\s+/).filter(Boolean);
+          let line1 = rawTag, line2 = "";
+          if (words.length >= 2) {
+            line1 = words[0];
+            line2 = words.slice(1).join(" ");
+          } else if (rawTag.length > 10) {
+            line1 = rawTag.slice(0, Math.ceil(rawTag.length / 2));
+            line2 = rawTag.slice(Math.ceil(rawTag.length / 2));
+          }
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillText("2027", 0, -5.8);
-          ctx.fillStyle = PAL.accent;
-          ctx.font = '600 5.8px "Inter", sans-serif';
-          ctx.fillText("MEMORIES", 0, 8.2);
+          if (line2) {
+            const s1 = line1.length <= 5 ? 13.5 : Math.max(7.2, 13.5 * (5.2 / line1.length));
+            const s2 = line2.length <= 9 ? 5.8 : Math.max(4.4, 5.8 * (9 / line2.length));
+            ctx.fillStyle = PAL.ink;
+            ctx.font = `italic 500 ${s1.toFixed(1)}px "Newsreader", Georgia, serif`;
+            ctx.fillText(line1, 0, -5.6);
+            ctx.fillStyle = PAL.accent;
+            ctx.font = `600 ${s2.toFixed(1)}px "Inter", sans-serif`;
+            ctx.fillText(line2.toUpperCase(), 0, 8.0);
+          } else {
+            const s1 = line1.length <= 5 ? 13.0 : Math.max(6.4, 13.0 * (5 / line1.length));
+            ctx.fillStyle = PAL.ink;
+            ctx.font = `italic 500 ${s1.toFixed(1)}px "Newsreader", Georgia, serif`;
+            ctx.fillText(line1, 0, 1.0);
+          }
           ctx.restore();
         }
       }
@@ -3841,6 +3925,95 @@
       }
     }
 
+    // Subtle seasonal delight resting right on the tray corners (auto-matches real month)
+    drawSeasonalTrayProps(ctx, cam) {
+      const season = this.season || "winter";
+      const sPt = (x, y, z) => this.project([x, y, z], cam);
+      ctx.save();
+      if (season === "winter") {
+        // Tiny frosted snow puffs & crystalline star flakes near back-right & front-left edges
+        const puffs = [[-1.56, 0.02, -0.96, 0.11], [-1.42, 0.02, -1.04, 0.075], [1.56, 0.02, -1.06, 0.095], [1.44, 0.02, 1.06, 0.07]];
+        for (const [x, y, z, r] of puffs) {
+          const p = sPt(x, y, z);
+          const pr = Math.max(2.8, r * cam.focal / Math.max(2.2, p.z) * 0.6);
+          const g = ctx.createRadialGradient(p.x - pr * 0.25, p.y - pr * 0.25, 0.5, p.x, p.y, pr);
+          g.addColorStop(0, "rgba(255,255,255,0.95)");
+          g.addColorStop(0.7, "rgba(220,235,244,0.72)");
+          g.addColorStop(1, "rgba(200,220,232,0)");
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.ellipse(p.x, p.y, pr * 1.18, pr * 0.62, 0, 0, Math.PI * 2); ctx.fill();
+        }
+        for (const [x, z] of [[-1.58, -0.68], [1.26, -1.16], [1.62, 0.26]]) {
+          const p = sPt(x, 0.022, z);
+          const r = 4.2;
+          ctx.strokeStyle = "rgba(130, 168, 190, 0.58)";
+          ctx.lineWidth = 1;
+          for (let k = 0; k < 3; k++) {
+            const a = (k * Math.PI) / 3;
+            ctx.beginPath();
+            ctx.moveTo(p.x - Math.cos(a) * r, p.y - Math.sin(a) * r * 0.62);
+            ctx.lineTo(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r * 0.62);
+            ctx.stroke();
+          }
+        }
+      } else if (season === "spring") {
+        // Pale pink cherry blossom & 2 fallen petals
+        const p = sPt(-1.54, 0.025, -0.92);
+        const r = 5.4;
+        ctx.translate(p.x, p.y);
+        for (let k = 0; k < 5; k++) {
+          const a = (k * Math.PI * 2) / 5 - 0.3;
+          ctx.fillStyle = "#f7cdd6";
+          ctx.strokeStyle = "rgba(162, 86, 102, 0.35)";
+          ctx.lineWidth = 0.8;
+          ctx.beginPath(); ctx.ellipse(Math.cos(a) * r * 0.9, Math.sin(a) * r * 0.56, r * 0.72, r * 0.44, a, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+        ctx.fillStyle = "#e2a948";
+        ctx.beginPath(); ctx.arc(0, 0, 2.2, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        ctx.save();
+        for (const [x, z, rot] of [[1.48, -0.98, 0.5], [1.58, 1.04, -0.4]]) {
+          const pp = sPt(x, 0.02, z);
+          ctx.fillStyle = "rgba(247, 200, 212, 0.88)";
+          ctx.beginPath(); ctx.ellipse(pp.x, pp.y, 4.4, 2.4, rot, 0, Math.PI * 2); ctx.fill();
+        }
+      } else if (season === "summer") {
+        // Warm golden daisy on back-left corner
+        const p = sPt(-1.54, 0.025, -0.92);
+        const r = 5.8;
+        ctx.translate(p.x, p.y);
+        for (let k = 0; k < 8; k++) {
+          const a = (k * Math.PI * 2) / 8;
+          ctx.fillStyle = "#fffaf0";
+          ctx.strokeStyle = "rgba(180, 146, 78, 0.35)";
+          ctx.lineWidth = 0.7;
+          ctx.beginPath(); ctx.ellipse(Math.cos(a) * r, Math.sin(a) * r * 0.6, r * 0.65, r * 0.32, a, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+        ctx.fillStyle = "#f2b83e";
+        ctx.beginPath(); ctx.arc(0, 0, 3.0, 0, Math.PI * 2); ctx.fill();
+      } else if (season === "autumn") {
+        // Two warm terracotta & amber autumn leaves on tray
+        for (const [x, z, rot, fill] of [[-1.54, -0.92, -0.5, "#cc6b3d"], [1.46, 1.02, 0.8, "#d9923b"]]) {
+          const p = sPt(x, 0.025, z);
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(rot);
+          ctx.fillStyle = fill;
+          ctx.strokeStyle = "rgba(82, 38, 18, 0.45)";
+          ctx.lineWidth = 0.8;
+          ctx.beginPath();
+          ctx.moveTo(-7, 0);
+          ctx.quadraticCurveTo(0, -6.5, 8, 0);
+          ctx.quadraticCurveTo(0, 5.5, -7, 0);
+          ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = "rgba(255, 232, 198, 0.45)";
+          ctx.beginPath(); ctx.moveTo(-5, 0); ctx.lineTo(5, 0); ctx.stroke();
+          ctx.restore();
+        }
+      }
+      ctx.restore();
+    }
+
     render() {
       const ctx = this.ctx;
       const cam = this.getCameraBasis();
@@ -3877,6 +4050,7 @@
         { z: catSortZ, fn: () => this.drawBlackCat(ctx, cam, sun) },
         { z: this.project([1.38, 0.05, 0.62], cam).z, fn: () => this.drawRealisticPencil(ctx, cam, sun) },
         { z: this.project([-1.2, 0.02, 0.92], cam).z, fn: () => this.drawSpareSlips(ctx, cam, sun) },
+        { z: this.project([1.56, 0.02, -0.82], cam).z, fn: () => this.drawSeasonalTrayProps(ctx, cam, sun) },
       ];
       const jarZ = jarRefZ;
 

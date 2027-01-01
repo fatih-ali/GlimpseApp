@@ -1,5 +1,6 @@
 package com.mygratefuljar.app
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
@@ -7,10 +8,14 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.graphics.Color
+import android.hardware.biometrics.BiometricManager
+import android.hardware.biometrics.BiometricPrompt
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
 import android.os.VibrationEffect
@@ -25,6 +30,7 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import android.webkit.JavascriptInterface
 import android.webkit.JsResult
+import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -45,6 +51,9 @@ class MainActivity : Activity() {
 
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var pendingBackupJson: String? = null
+    private var pendingAudioRequest: PermissionRequest? = null
+    private var pendingReminderArgs: IntArray? = null
+    private var pausedAtMs = 0L
     private var printWebView: WebView? = null
     private var lastTickHapticMs = 0L
     private var lastTouchAtMs = 0L
@@ -229,6 +238,26 @@ class MainActivity : Activity() {
                     }
                 }
 
+                override fun onPermissionRequest(request: PermissionRequest) {
+                    val uri = request.origin
+                    val wantsAudio = request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
+                    if (!wantsAudio || uri?.host != LocalAssetHandler.APP_HOST) {
+                        request.deny()
+                        return
+                    }
+                    runOnUiThread {
+                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
+                            checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                        ) {
+                            request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                        } else {
+                            pendingAudioRequest?.deny()
+                            pendingAudioRequest = request
+                            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_RECORD_AUDIO)
+                        }
+                    }
+                }
+
                 override fun onJsConfirm(
                     view: WebView,
                     url: String?,
@@ -396,15 +425,18 @@ class MainActivity : Activity() {
         super.onResume()
         webView.onResume()
         shakeDetector.start()
+        val elapsedMs = if (pausedAtMs > 0L) (System.currentTimeMillis() - pausedAtMs).coerceAtLeast(0L) else 0L
+        pausedAtMs = 0L
         if (pageReady) {
             webView.evaluateJavascript(
-                "window.MemoryJarAndroid && window.MemoryJarAndroid.onAppResumed();",
+                "window.MemoryJarAndroid && window.MemoryJarAndroid.onAppResumed(); window.GlimpseFeatures && window.GlimpseFeatures.onAppResume($elapsedMs);",
                 null
             )
         }
     }
 
     override fun onPause() {
+        pausedAtMs = System.currentTimeMillis()
         shakeDetector.stop()
         if (pageReady) {
             webView.evaluateJavascript(
@@ -414,6 +446,38 @@ class MainActivity : Activity() {
         }
         webView.onPause()
         super.onPause()
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+        if (requestCode == REQ_RECORD_AUDIO) {
+            val req = pendingAudioRequest
+            pendingAudioRequest = null
+            if (req != null) {
+                if (granted) req.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                else {
+                    req.deny()
+                    notifyBackupResult(false, "Microphone permission is needed for voice notes.")
+                }
+            }
+        } else if (requestCode == REQ_POST_NOTIF) {
+            val args = pendingReminderArgs
+            pendingReminderArgs = null
+            if (args != null && args.size == 3) {
+                ReminderScheduler.schedule(this, granted, args[0], args[1], args[2])
+                if (!granted) {
+                    webView.evaluateJavascript(
+                        "window.GlimpseFeatures && window.GlimpseFeatures.onReminderPermDenied();",
+                        null
+                    )
+                }
+            }
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -648,12 +712,94 @@ class MainActivity : Activity() {
             lastTickHapticMs = now
             pulseVibration(9L, 70)
         }
+
+        @JavascriptInterface
+        fun setWeeklyReminder(enabled: Boolean, dayOfWeek: Int, hour: Int, minute: Int): Boolean {
+            if (enabled && Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) {
+                pendingReminderArgs = intArrayOf(dayOfWeek, hour, minute)
+                runOnUiThread {
+                    requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_POST_NOTIF)
+                }
+                return true
+            }
+            ReminderScheduler.schedule(this@MainActivity, enabled, dayOfWeek, hour, minute)
+            return true
+        }
+
+        @JavascriptInterface
+        fun canUseBiometric(): Boolean {
+            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                try {
+                    val bm = getSystemService(BiometricManager::class.java) ?: return false
+                    bm.canAuthenticate() == BiometricManager.BIOMETRIC_SUCCESS
+                } catch (_: Exception) {
+                    false
+                }
+            } else {
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun promptBiometricUnlock() {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+                runOnUiThread {
+                    webView.evaluateJavascript(
+                        "window.GlimpseFeatures && window.GlimpseFeatures.onBiometricResult(false);",
+                        null
+                    )
+                }
+                return
+            }
+            runOnUiThread {
+                try {
+                    val prompt = BiometricPrompt.Builder(this@MainActivity)
+                        .setTitle("Unlock Glimpse")
+                        .setSubtitle("Use biometrics to open your memory jar")
+                        .setNegativeButton("Use PIN", mainExecutor) { _, _ ->
+                            webView.evaluateJavascript(
+                                "window.GlimpseFeatures && window.GlimpseFeatures.onBiometricResult(false);",
+                                null
+                            )
+                        }
+                        .build()
+                    prompt.authenticate(
+                        CancellationSignal(),
+                        mainExecutor,
+                        object : BiometricPrompt.AuthenticationCallback() {
+                            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
+                                webView.evaluateJavascript(
+                                    "window.GlimpseFeatures && window.GlimpseFeatures.onBiometricResult(true);",
+                                    null
+                                )
+                            }
+
+                            override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
+                                webView.evaluateJavascript(
+                                    "window.GlimpseFeatures && window.GlimpseFeatures.onBiometricResult(false);",
+                                    null
+                                )
+                            }
+                        }
+                    )
+                } catch (_: Exception) {
+                    webView.evaluateJavascript(
+                        "window.GlimpseFeatures && window.GlimpseFeatures.onBiometricResult(false);",
+                        null
+                    )
+                }
+            }
+        }
     }
 
     private companion object {
         val COLOR_SAGE_BG: Int = Color.parseColor("#CFD8D4")
         const val REQ_FILE_CHOOSER = 1001
         const val REQ_SAVE_BACKUP = 1002
+        const val REQ_RECORD_AUDIO = 1003
+        const val REQ_POST_NOTIF = 1004
         const val TOUCH_SHAKE_SUPPRESS_MS = 650L
     }
 }

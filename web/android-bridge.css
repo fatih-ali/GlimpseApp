@@ -3459,3 +3459,547 @@ body[data-style-mode="tint"] {
   line-height: 1;
   cursor: pointer;
 }
+
+
+/* =========================================================================
+   Glimpse v1.1.0 Features: Mood Stamps, Voice Notes, Tag Bar,
+   Preferences Switches, Year Locked Wax Seal & Frosted App Lock Keypad
+   ========================================================================= */
+
+/* Mood strip inside Composer & Reader Edit */
+.mood-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 6px 2px 2px;
+}
+
+.mood-strip-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: rgba(64, 52, 38, 0.48);
+  flex-shrink: 0;
+}
+
+.mood-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mood-pill {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(64, 52, 38, 0.16);
+  background: rgba(255, 253, 248, 0.65);
+  font-size: 14px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.mood-pill:active {
+  transform: scale(0.92);
+}
+
+.mood-pill.active {
+  background: #ffffff;
+  border-color: #222527;
+  box-shadow: 0 0 0 2px rgba(34, 37, 39, 0.10), 0 2px 6px rgba(34, 37, 39, 0.12);
+}
+
+/* Composer Row 1 holds Add photo + Voice neatly beside char counter */
+.composer-modal .note-controls {
+  grid-template-columns: auto 1fr auto;
+}
+
+.composer-modal #add-photo-btn {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.composer-modal #add-voice-btn {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 31px;
+  padding: 0 12px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-size: 11.5px;
+  font-weight: 500;
+  background: rgba(255, 253, 248, 0.72);
+  border: 1px solid rgba(64, 52, 38, 0.20);
+  box-shadow: 0 1px 3px rgba(38, 30, 22, 0.06);
+}
+
+.composer-modal .char-counter {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.voice-tool-btn.recording {
+  border-color: rgba(186, 56, 48, 0.55) !important;
+  background: rgba(196, 62, 54, 0.12) !important;
+  color: #9e2d26 !important;
+  animation: voicePulse 1.1s ease-in-out infinite;
+}
+
+@keyframes voicePulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(196, 62, 54, 0.22); }
+  50% { box-shadow: 0 0 0 5px rgba(196, 62, 54, 0); }
+}
+
+.voice-preview-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 5px 10px 5px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(64, 52, 38, 0.16);
+  background: rgba(255, 253, 248, 0.85);
+  box-shadow: 0 1px 4px rgba(38, 30, 22, 0.06);
+  max-width: 100%;
+  align-self: flex-start;
+}
+
+.voice-play-btn {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #2d3134 0%, #1c1f21 100%);
+  color: #fafaf7;
+  font-size: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.voice-play-btn.playing {
+  background: linear-gradient(180deg, #b84239 0%, #8f2d26 100%);
+}
+
+.voice-preview-label {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #2b241d;
+  font-variant-numeric: tabular-nums;
+}
+
+.voice-remove-btn {
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 999px;
+  background: rgba(64, 52, 38, 0.09);
+  color: #3a3026;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.reader-mood-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  align-self: flex-start;
+  margin-bottom: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(255, 253, 248, 0.72);
+  border: 1px solid rgba(64, 52, 38, 0.14);
+  font-size: 11px;
+  font-weight: 500;
+  color: rgba(43, 36, 29, 0.78);
+}
+
+.reader-audio-chip {
+  margin-top: 12px;
+}
+
+/* Settings v1.1.0: scrollable sheet, Tag label bar & clean Preferences toggles */
+#settings-modal .settings-card {
+  max-height: calc(88dvh - var(--inset-top) - var(--inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(34, 37, 39, 0.16) transparent;
+}
+
+#settings-modal .settings-card::-webkit-scrollbar {
+  width: 5px;
+}
+
+#settings-modal .settings-card::-webkit-scrollbar-track {
+  background: transparent;
+  margin: 18px 0;
+}
+
+#settings-modal .settings-card::-webkit-scrollbar-thumb {
+  background: rgba(34, 37, 39, 0.16);
+  border-radius: 999px;
+}
+
+#settings-modal .settings-group-head .settings-label {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+#settings-modal .settings-stat-chip {
+  font-size: 10px;
+  padding: 3px 8px;
+}
+
+#settings-modal .settings-field-spaced {
+  margin-top: 12px;
+}
+
+#settings-modal #save-tag-btn {
+  height: 36px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(20, 22, 24, 0.92);
+  background: linear-gradient(180deg, #2d3134 0%, #1c1f21 100%);
+  color: #fafaf7;
+  font-size: 12.5px;
+  font-weight: 500;
+  box-shadow:
+    0 4px 10px -4px rgba(20, 24, 26, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  flex-shrink: 0;
+}
+
+.settings-toggle-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(34, 37, 39, 0.08);
+  cursor: pointer;
+}
+
+.settings-toggle-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.settings-toggle-copy strong {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #1f2224;
+}
+
+.settings-toggle-copy span {
+  font-size: 11px;
+  color: rgba(34, 37, 39, 0.56);
+}
+
+/* Crisp minimalist iOS-style switch */
+.ios-switch {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  width: 40px;
+  height: 23px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: rgba(34, 37, 39, 0.16);
+  border: none;
+  cursor: pointer;
+  transition: background 0.18s ease;
+}
+
+.ios-switch::after {
+  content: "";
+  position: absolute;
+  top: 2.5px;
+  left: 2.5px;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  transition: transform 0.18s ease;
+}
+
+.ios-switch:checked {
+  background: #222629;
+}
+
+.ios-switch:checked::after {
+  transform: translateX(17px);
+}
+
+.reminder-schedule-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 2px 2px 4px;
+}
+
+.reminder-select {
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 11px;
+  border: 1px solid rgba(34, 37, 39, 0.13);
+  background: rgba(255, 255, 255, 0.92);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  color: #1f2224;
+}
+
+.reminder-ics-btn {
+  grid-column: 1 / -1;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid rgba(34, 37, 39, 0.14);
+  background: rgba(255, 255, 255, 0.9);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #262a2c;
+  cursor: pointer;
+}
+
+/* Year Locked Wax-Seal Modal */
+#seal-modal {
+  background: rgba(212, 222, 217, 0.62);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.seal-card {
+  width: min(calc(100vw - 40px), 320px);
+  padding: 28px 24px 22px;
+  border-radius: 26px;
+  border: 1px solid rgba(34, 37, 39, 0.11);
+  background: linear-gradient(180deg, rgba(252, 251, 248, 0.97) 0%, rgba(246, 243, 236, 0.96) 100%);
+  box-shadow: 0 28px 60px -24px rgba(24, 30, 28, 0.30);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.seal-wax {
+  width: 62px;
+  height: 62px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 34% 30%, #cc5450 0%, #9b2c2c 62%, #6e1b1d 100%);
+  color: #fdf2e9;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 24px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 18px -6px rgba(120, 28, 30, 0.55), inset 0 1px 2px rgba(255, 220, 210, 0.38);
+  margin-bottom: 16px;
+}
+
+.seal-title {
+  margin: 0 0 6px;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+  font-size: 22px;
+  color: #1e2123;
+}
+
+.seal-sub {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: rgba(34, 37, 39, 0.62);
+}
+
+.seal-days-pill {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(34, 37, 39, 0.10);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #262a2c;
+  margin-bottom: 18px;
+}
+
+.seal-primary-btn {
+  width: 100%;
+  height: 44px;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1px solid rgba(20, 22, 24, 0.92);
+  background: linear-gradient(180deg, #2d3134 0%, #1c1f21 100%);
+  color: #fafaf7;
+}
+
+.seal-peek-link {
+  margin-top: 12px;
+  border: none;
+  background: transparent;
+  padding: 4px 8px;
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  color: rgba(34, 37, 39, 0.56);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+/* Frosted App Lock PIN Keypad */
+.lock-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(214, 224, 219, 0.92);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.lock-panel {
+  width: min(calc(100vw - 40px), 300px);
+  padding: 28px 22px 22px;
+  border-radius: 28px;
+  border: 1px solid rgba(34, 37, 39, 0.11);
+  background: linear-gradient(180deg, rgba(252, 251, 248, 0.97) 0%, rgba(246, 244, 238, 0.95) 100%);
+  box-shadow: 0 28px 60px -22px rgba(24, 30, 28, 0.30);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.lock-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(34, 37, 39, 0.10);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #1f2224;
+  margin-bottom: 12px;
+}
+
+.lock-title {
+  margin: 0 0 4px;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+  font-size: 23px;
+  color: #1e2123;
+}
+
+.lock-sub {
+  margin: 0 0 18px;
+  font-size: 12px;
+  color: rgba(34, 37, 39, 0.56);
+}
+
+.lock-pin-dots {
+  display: flex;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.lock-pin-dots span {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(34, 37, 39, 0.36);
+  background: transparent;
+  transition: background 0.12s ease, transform 0.12s ease;
+}
+
+.lock-pin-dots span.filled {
+  background: #1f2224;
+  border-color: #1f2224;
+  transform: scale(1.08);
+}
+
+.lock-pin-dots.pin-shake {
+  animation: pinShake 0.34s ease;
+}
+
+@keyframes pinShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(5px); }
+}
+
+.lock-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 62px);
+  gap: 12px;
+  justify-content: center;
+}
+
+.lock-keypad button {
+  width: 62px;
+  height: 62px;
+  border-radius: 999px;
+  border: 1px solid rgba(34, 37, 39, 0.10);
+  background: rgba(255, 255, 255, 0.88);
+  font-family: var(--font-sans);
+  font-size: 20px;
+  font-weight: 500;
+  color: #1f2224;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(24, 28, 30, 0.05);
+  transition: transform 0.1s ease, background 0.1s ease;
+}
+
+.lock-keypad button:active {
+  transform: scale(0.92);
+  background: rgba(34, 37, 39, 0.08);
+}
+
+.lock-keypad .lock-key-aux {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  font-size: 18px;
+}
+
+.lock-keypad #lock-bio-btn { grid-column: 1; grid-row: 4; }
+.lock-keypad button[data-key="0"] { grid-column: 2; grid-row: 4; }
+.lock-keypad button[data-key="back"] { grid-column: 3; grid-row: 4; }
